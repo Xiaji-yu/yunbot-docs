@@ -1,0 +1,232 @@
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def find_yunbot_dir() -> Path:
+    env = os.environ.get("YUNBOT_DIR")
+    candidate = Path(env) if env else REPO_ROOT.parent / "yunbot"
+    if not candidate.is_dir():
+        raise unittest.SkipTest(f"YunBot 目录不存在: {candidate}")
+    return candidate
+
+
+class SiteBuildTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.yunbot_dir = find_yunbot_dir()
+        cls._tmp = tempfile.TemporaryDirectory(prefix="yunbot-docs-site-")
+        cls.site = Path(cls._tmp.name) / "site"
+        sync = subprocess.run(
+            [
+                sys.executable,
+                "scripts/sync_docs.py",
+                "--yunbot-dir",
+                str(cls.yunbot_dir),
+            ],
+            cwd=REPO_ROOT,
+            text=True,
+            capture_output=True,
+        )
+        if sync.returncode != 0:
+            raise AssertionError(
+                f"sync_docs.py 失败\nSTDOUT:\n{sync.stdout}\nSTDERR:\n{sync.stderr}"
+            )
+        build = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "mkdocs",
+                "build",
+                "--strict",
+                "-d",
+                str(cls.site),
+            ],
+            cwd=REPO_ROOT,
+            text=True,
+            capture_output=True,
+        )
+        if build.returncode != 0:
+            raise AssertionError(
+                f"mkdocs build --strict 失败\nSTDOUT:\n{build.stdout}\nSTDERR:\n{build.stderr}"
+            )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def read_html(self, relative: str) -> str:
+        return (self.site / relative).read_text(encoding="utf-8")
+
+    def test_home_cards_and_theme_assets(self):
+        html = self.read_html("index.html")
+        self.assertIn('class="doc-cards"', html)
+        self.assertIn('href="operations/"', html)
+        self.assertIn('href="feishu/"', html)
+        self.assertIn('assets/custom.css', html)
+        self.assertIn('assets/custom.js', html)
+        self.assertNotIn("img.shields.io", html)
+        self.assertIn(
+            "https://github.com/Xiaji-yu/YunBot/blob/main/README.md", html
+        )
+        self.assertIn('data-md-color-scheme="default"', html)
+
+    def test_assets_and_urls_stay_under_subpath(self):
+        html = self.read_html("index.html")
+        self.assertIn(
+            'rel="canonical" href="https://xiaji.xin/yunbot/docs/"', html
+        )
+        sitemap = (self.site / "sitemap.xml").read_text(encoding="utf-8")
+        locs = re.findall(r"<loc>(.*?)</loc>", sitemap)
+        self.assertTrue(locs)
+        for loc in locs:
+            self.assertTrue(
+                loc.startswith("https://xiaji.xin/yunbot/docs/"), loc
+            )
+        self.assertIn("https://xiaji.xin/yunbot/docs/operations/", locs)
+
+        for page in self.site.rglob("*.html"):
+            content = page.read_text(encoding="utf-8")
+            for attr in ("href", "src"):
+                for match in re.finditer(rf'{attr}="([^"]*)"', content):
+                    value = match.group(1)
+                    if value.startswith("/") and not value.startswith("//"):
+                        self.assertTrue(
+                            value.startswith("/yunbot/docs/"),
+                            f"{page}: 根绝对路径逃出子路径 {attr}={value!r}",
+                        )
+            for match in re.finditer(r"<(script|link)\b[^>]*>", content):
+                tag = match.group(0)
+                self.assertNotIn("unpkg.com", tag, str(page))
+                self.assertNotIn("cdn.jsdelivr.net", tag, str(page))
+
+    def test_docs_nav_and_exclusions(self):
+        names = [
+            "deploy-nas",
+            "configuration",
+            "feishu",
+            "features-messaging",
+            "features-memory-and-kb",
+            "features-community",
+            "features-skills",
+            "features-mcp",
+            "features-interaction",
+            "memory-and-persona",
+            "memory-architecture-table",
+            "operations",
+            "restore-drill",
+            "PITFALLS",
+            "web-api-contract",
+            "GENERAL-GUIDELINES",
+        ]
+        for name in names:
+            self.assertTrue(
+                (self.site / name / "index.html").is_file(), name
+            )
+        for excluded in ("plan-tts", "plan-web-refactor", "superpowers"):
+            self.assertFalse((self.site / excluded).exists(), excluded)
+        all_html = "\n".join(
+            page.read_text(encoding="utf-8")
+            for page in self.site.rglob("*.html")
+        )
+        for group in ("部署与配置", "功能手册", "记忆与人格", "运维与排障", "开发参考"):
+            self.assertIn(group, all_html)
+        operations = self.read_html("operations/index.html")
+        self.assertIn('rel="prev"', operations)
+        self.assertIn('rel="next"', operations)
+
+    def test_chinese_heading_anchors_match_github_style(self):
+        interaction = self.read_html("features-interaction/index.html")
+        self.assertIn('id="运行期切换模型多-provider"', interaction)
+        messaging = self.read_html("features-messaging/index.html")
+        self.assertIn('id="nonebot-消息管理"', messaging)
+
+    def test_mermaid_local_and_markup(self):
+        persona = self.read_html("memory-and-persona/index.html")
+        self.assertGreaterEqual(persona.count('class="mermaid"'), 3)
+        for match in re.finditer(r"<script\b[^>]*>", persona):
+            self.assertNotIn("unpkg.com", match.group(0))
+        mermaid_js = self.site / "assets" / "mermaid.min.js"
+        self.assertTrue(mermaid_js.is_file())
+        self.assertGreater(mermaid_js.stat().st_size, 500 * 1024)
+        self.assertTrue((self.site / "assets" / "custom.js").is_file())
+
+    def test_edit_link_only_on_docs(self):
+        operations = self.read_html("operations/index.html")
+        self.assertIn(
+            "https://github.com/Xiaji-yu/YunBot/edit/main/docs/operations.md",
+            operations,
+        )
+        home = self.read_html("index.html")
+        self.assertNotIn("edit/main/docs/index.md", home)
+
+    def test_zh_search_index(self):
+        data = json.loads(
+            (self.site / "search" / "search_index.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        lang = data["config"]["lang"]
+        self.assertIn("zh", lang)
+        docs = data["docs"]
+        matching = [
+            doc
+            for doc in docs
+            if doc.get("location", "").startswith("features-memory-and-kb/")
+        ]
+        self.assertTrue(matching)
+        self.assertTrue(
+            any(
+                "长期记忆" in doc["text"].replace("\u200b", "")
+                for doc in matching
+            )
+        )
+        self.assertTrue(any("\u200b" in doc["text"] for doc in docs))
+
+    def test_strict_build_fails_on_broken_link_and_anchor(self):
+        with tempfile.TemporaryDirectory(prefix="yunbot-docs-strict-") as tmp:
+            work = Path(tmp)
+            shutil.copytree(REPO_ROOT / "src", work / "src")
+            shutil.copytree(REPO_ROOT / "theme", work / "theme")
+            shutil.copy2(REPO_ROOT / "mkdocs.yml", work / "mkdocs.yml")
+            operations = work / "src" / "operations.md"
+            original = operations.read_text(encoding="utf-8")
+
+            operations.write_text(
+                original + "\n\n[x](configuration.md#不存在的锚点)\n",
+                encoding="utf-8",
+            )
+            anchor_build = subprocess.run(
+                [sys.executable, "-m", "mkdocs", "build", "--strict"],
+                cwd=work,
+                text=True,
+                capture_output=True,
+            )
+            output = anchor_build.stdout + anchor_build.stderr
+            self.assertNotEqual(anchor_build.returncode, 0, output)
+            self.assertIn("不存在的锚点", output)
+
+            operations.write_text(
+                original + "\n\n[x](missing.md)\n", encoding="utf-8"
+            )
+            link_build = subprocess.run(
+                [sys.executable, "-m", "mkdocs", "build", "--strict"],
+                cwd=work,
+                text=True,
+                capture_output=True,
+            )
+            output = link_build.stdout + link_build.stderr
+            self.assertNotEqual(link_build.returncode, 0, output)
+            self.assertIn("missing.md", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

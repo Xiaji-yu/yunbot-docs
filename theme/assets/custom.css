@@ -1,0 +1,148 @@
+/* YunBot 文档站：墨绿纸色主题（Material for MkDocs 变量覆盖） */
+:root {
+  --md-text-font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  --md-code-font: "JetBrains Mono", "SFMono-Regular", Consolas,
+    "Liberation Mono", Menlo, monospace;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #fbfaf5;
+  --md-default-fg-color: #1d2b26;
+  --md-default-fg-color--light: #43554e;
+  --md-default-fg-color--lighter: #788982;
+  --md-default-fg-color--lightest: #dfe6e0;
+  --md-primary-fg-color: #103e36;
+  --md-primary-fg-color--light: #1e5a4e;
+  --md-primary-fg-color--dark: #0a2a24;
+  --md-primary-bg-color: #fbfaf5;
+  --md-primary-bg-color--light: #e8efe9;
+  --md-accent-fg-color: #2f6a45;
+  --md-accent-fg-color--transparent: rgba(47, 106, 69, 0.12);
+  --md-typeset-a-color: #2f6a45;
+  --md-code-bg-color: #f4f2eb;
+  --md-code-fg-color: #1d2b26;
+  --md-typeset-mark-color: #f3e9cb;
+  --md-typeset-kbd-color: #f4f2eb;
+  --md-typeset-table-color: #a5cdc2;
+  --md-footer-bg-color: #103e36;
+  --md-footer-bg-color--dark: #0a2a24;
+  --md-footer-fg-color: #fbfaf5;
+  --md-footer-fg-color--light: #dce8e1;
+  --md-footer-fg-color--lighter: #a5cdc2;
+  --md-surface-raised: #f4f2eb;
+  --md-border-soft: #a5cdc2;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0b1f1a;
+  --md-default-fg-color: #e9e5d8;
+  --md-default-fg-color--light: #c3c9bd;
+  --md-default-fg-color--lighter: #8c9b92;
+  --md-default-fg-color--lightest: #253d36;
+  --md-primary-fg-color: #103e36;
+  --md-primary-fg-color--light: #1e5a4e;
+  --md-primary-fg-color--dark: #0a2a24;
+  --md-primary-bg-color: #fbfaf5;
+  --md-primary-bg-color--light: #dce8e1;
+  --md-accent-fg-color: #8cc7b5;
+  --md-accent-fg-color--transparent: rgba(140, 199, 181, 0.15);
+  --md-typeset-a-color: #8cc7b5;
+  --md-code-bg-color: #122d26;
+  --md-code-fg-color: #e9e5d8;
+  --md-typeset-mark-color: #4c4327;
+  --md-typeset-kbd-color: #122d26;
+  --md-typeset-table-color: #487568;
+  --md-footer-bg-color: #081713;
+  --md-footer-bg-color--dark: #050f0c;
+  --md-footer-fg-color: #e9e5d8;
+  --md-footer-fg-color--light: #c3c9bd;
+  --md-footer-fg-color--lighter: #8c9b92;
+  --md-surface-raised: #122d26;
+  --md-border-soft: #487568;
+}
+
+body {
+  background-color: var(--md-default-bg-color);
+}
+
+.md-header {
+  background-color: var(--md-primary-fg-color);
+}
+
+.md-typeset a {
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.14em;
+}
+
+.md-typeset code {
+  border-radius: 0.2rem;
+}
+
+.md-typeset pre {
+  border: 1px solid var(--md-border-soft);
+  border-radius: 0.35rem;
+  overflow-x: auto;
+}
+
+.md-typeset pre > code {
+  word-break: normal;
+}
+
+.md-typeset__table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* 首页文档卡片 */
+.doc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0 1.6rem;
+}
+
+.doc-card {
+  background: var(--md-surface-raised);
+  border: 1px solid var(--md-border-soft);
+  border-radius: 0.5rem;
+  padding: 0.85rem 1rem;
+  transition: border-color 0.15s ease, transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.doc-card:hover {
+  border-color: var(--md-accent-fg-color);
+  box-shadow: 0 4px 14px rgba(16, 62, 54, 0.12);
+  transform: translateY(-1px);
+}
+
+.doc-card > p:first-child {
+  margin: 0 0 0.35rem;
+  line-height: 1.35;
+}
+
+.doc-card strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.doc-card > p:last-child {
+  margin: 0;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+  .doc-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .md-typeset pre {
+    margin-left: -0.2rem;
+    margin-right: -0.2rem;
+    padding: 0.6rem;
+  }
+}
