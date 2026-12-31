@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -5,8 +6,10 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.sync_docs import (
+    DOC_ICONS,
     DOC_META,
     EXAMPLE_FILES,
+    GROUP_ICONS,
     NAV_GROUPS,
     REPO_URL,
     WHITELIST_DOCS,
@@ -30,6 +33,10 @@ README = """# YunBot
 
 - **聊天与交互**：私聊直答
 - **记忆与知识**：长期记忆
+- **服务器运维**：查看主机状态
+- **智能家居**：查询设备状态
+- **群组与自动化**：定时提醒
+- **安全与可运维**：命令白名单沙箱
 
 ## 文档
 
@@ -79,6 +86,20 @@ def make_assets(root: Path) -> Path:
     assets.mkdir(parents=True)
     (assets / "custom.css").write_text(":root {}\n", encoding="utf-8")
     return assets
+
+
+def parse_front_matter(text: str) -> tuple[dict[str, str], str]:
+    """Parse the simple quoted YAML front matter written by sync_docs."""
+    assert text.startswith("---\n"), text[:40]
+    end = text.index("\n---\n", 4)
+    meta: dict[str, str] = {}
+    for line in text[4:end].splitlines():
+        if line == "hide: [toc]":
+            meta["hide"] = "[toc]"
+            continue
+        key, _, value = line.partition(": ")
+        meta[key] = json.loads(value)
+    return meta, text[end + len("\n---\n") :].lstrip("\n")
 
 
 class SyncDocsTest(unittest.TestCase):
@@ -197,7 +218,8 @@ class SyncDocsTest(unittest.TestCase):
             f"[在 GitHub 查看完整 README]({REPO_URL}/blob/main/README.md)",
             homepage,
         )
-        self.assertIn("**核心能力**", homepage)
+        self.assertIn("## 核心能力", homepage)
+        self.assertNotIn("**核心能力**", homepage)
         self.assertIn("## 架构总览", homepage)
         self.assertIn("## 快速开始", homepage)
         self.assertIn("## 一键部署", homepage)
@@ -212,6 +234,135 @@ class SyncDocsTest(unittest.TestCase):
         self.assertEqual(len(grouped), 16)
         self.assertEqual(len(set(grouped)), 16)
         self.assertEqual(set(grouped), set(WHITELIST_DOCS))
+
+    def test_sync_writes_doc_front_matter_and_homepage_toc_meta(self):
+        out = self.tmp / "src"
+        sync(self.repo, out, self.assets)
+        index = (out / "index.md").read_text(encoding="utf-8")
+        self.assertTrue(index.startswith("---\nhide: [toc]\n---\n\n"))
+        self.assertNotIn("hide:", build_homepage(README, self.repo))
+
+        ordered = [name for _, names in NAV_GROUPS for name in names]
+        self.assertEqual(len(ordered), 16)
+        for position, name in enumerate(ordered, start=1):
+            meta, body = parse_front_matter(
+                (out / name).read_text(encoding="utf-8")
+            )
+            title, description = DOC_META[name]
+            group = next(g for g, names in NAV_GROUPS if name in names)
+            self.assertEqual(meta["title"], title)
+            self.assertEqual(meta["description"], description)
+            self.assertEqual(meta["icon"], DOC_ICONS[name])
+            self.assertEqual(meta["doc_group"], group)
+            self.assertEqual(meta["doc_index"], f"{position:02d}")
+            self.assertEqual(meta["doc_total"], "16")
+            self.assertTrue(body.startswith("# "), name)
+
+    def test_homepage_has_hero_capabilities_trays_and_buttons(self):
+        homepage = build_homepage(README, self.repo)
+        self.assertIn('<div class="yd-hero" markdown="1">', homepage)
+        self.assertIn(
+            '<p class="yd-eyebrow">YUNBOT / 工程手册 · DOCS</p>', homepage
+        )
+        self.assertIn("[部署指南](deploy-nas.md)", homepage)
+        self.assertIn("[快速开始](#快速开始)", homepage)
+        self.assertIn("yd-button--primary", homepage)
+        self.assertIn("## 核心能力", homepage)
+        self.assertNotIn("**核心能力**", homepage)
+
+        self.assertEqual(homepage.count('class="yd-cap-card"'), 6)
+        for index in range(1, 7):
+            self.assertIn(
+                f'<span class="yd-cap-index">{index:02d}</span>', homepage
+            )
+        for name in (
+            "聊天与交互",
+            "记忆与知识",
+            "服务器运维",
+            "智能家居",
+            "群组与自动化",
+            "安全与可运维",
+        ):
+            self.assertIn(f"**{name}**", homepage)
+
+        self.assertEqual(homepage.count('class="yd-doc-group"'), 5)
+        self.assertEqual(homepage.count('class="yd-group-index"'), 5)
+        for index in range(1, 6):
+            self.assertIn(
+                f'<span class="yd-group-index">{index:02d}</span>', homepage
+            )
+        for icon in GROUP_ICONS.values():
+            self.assertIn(f":{icon.replace('/', '-')}:", homepage)
+        self.assertEqual(homepage.count('class="doc-card"'), 16)
+        for index in range(1, 17):
+            self.assertIn(
+                f'<span class="yd-card-index">{index:02d}</span>', homepage
+            )
+        for name in WHITELIST_DOCS:
+            self.assertIn(f"]({name})", homepage)
+        self.assertIn("yd-readme-cta", homepage)
+        self.assertIn(
+            f"[在 GitHub 查看完整 README]({REPO_URL}/blob/main/README.md)",
+            homepage,
+        )
+
+    def test_homepage_requires_capability_list(self):
+        without_heading = README.replace("**核心能力**", "**能力**")
+        with self.assertRaises(SyncError):
+            build_homepage(without_heading, self.repo)
+
+        lines = README.splitlines()
+        start = lines.index("**核心能力**") + 1
+        while start < len(lines) and not lines[start].strip():
+            start += 1
+        end = start
+        while end < len(lines) and lines[end].startswith("- "):
+            end += 1
+        without_items = "\n".join(lines[:start] + lines[end:]) + "\n"
+        with self.assertRaises(SyncError):
+            build_homepage(without_items, self.repo)
+
+        missing_desc = README.replace(
+            "- **聊天与交互**：私聊直答", "- **聊天与交互**："
+        )
+        with self.assertRaises(SyncError):
+            build_homepage(missing_desc, self.repo)
+
+    def test_homepage_readme_link_errors_keep_original_lineno(self):
+        intro_line = next(
+            index
+            for index, line in enumerate(README.splitlines(), start=1)
+            if line.startswith("**YunBot 是一款智能体**")
+        )
+        bad_intro = README.replace(
+            "**YunBot 是一款智能体**，围绕聊天、长期记忆与服务器运维构建。",
+            "**YunBot 是一款智能体**，详见 [坏链](docs/missing.md)。",
+        )
+        with self.assertRaisesRegex(SyncError, rf"README\.md:{intro_line}:"):
+            build_homepage(bad_intro, self.repo)
+
+        section_line = next(
+            index
+            for index, line in enumerate(README.splitlines(), start=1)
+            if line.startswith("架构说明")
+        )
+        bad_section = README.replace(
+            "架构说明。", "架构说明，详见 [坏链](docs/missing.md)。"
+        )
+        with self.assertRaisesRegex(SyncError, rf"README\.md:{section_line}:"):
+            build_homepage(bad_section, self.repo)
+
+        cap_line = next(
+            index
+            for index, line in enumerate(README.splitlines(), start=1)
+            if line.startswith("- **聊天与交互**")
+        )
+        bad_cap = README.replace(
+            "- **聊天与交互**：私聊直答",
+            "- **聊天与交互**：私聊直答，详见 [坏链](docs/missing.md)",
+        )
+        with self.assertRaisesRegex(SyncError, rf"README\.md:{cap_line}:"):
+            build_homepage(bad_cap, self.repo)
 
     def test_missing_section_and_unresolved_link_fail_loudly(self):
         without_deploy = README.replace("## 一键部署", "## 其它")

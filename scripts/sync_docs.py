@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import posixpath
 import re
@@ -135,9 +136,48 @@ DOC_META: dict[str, tuple[str, str]] = {
     ),
 }
 
+GROUP_ICONS: dict[str, str] = {
+    "部署与配置": "material/server",
+    "功能手册": "material/book-open-variant",
+    "记忆与人格": "material/memory",
+    "运维与排障": "material/lifebuoy",
+    "开发参考": "material/code-braces",
+}
+
+DOC_ICONS: dict[str, str] = {
+    "deploy-nas.md": "material/server-network",
+    "configuration.md": "material/tune-variant",
+    "feishu.md": "material/send",
+    "features-messaging.md": "material/message-text",
+    "features-memory-and-kb.md": "material/memory",
+    "features-community.md": "material/account-group",
+    "features-skills.md": "material/tools",
+    "features-mcp.md": "material/puzzle",
+    "features-interaction.md": "material/robot-happy",
+    "memory-and-persona.md": "material/account-heart",
+    "memory-architecture-table.md": "material/table-large",
+    "operations.md": "material/lifebuoy",
+    "restore-drill.md": "material/backup-restore",
+    "PITFALLS.md": "material/shield-key",
+    "web-api-contract.md": "material/api",
+    "GENERAL-GUIDELINES.md": "material/book-open-variant",
+}
+
+_DOC_ORDER: tuple[str, ...] = tuple(
+    name for _, names in NAV_GROUPS for name in names
+)
+_DOC_GROUP: dict[str, str] = {
+    name: group for group, names in NAV_GROUPS for name in names
+}
+_DOC_INDEX: dict[str, int] = {
+    name: index for index, name in enumerate(_DOC_ORDER, start=1)
+}
+
 _REQUIRED_SECTIONS = ("架构总览", "快速开始", "一键部署")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(\s+\"[^\"]*\")?\)")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_H1_RE = re.compile(r"^#\s+(.+?)\s*#*\s*$")
+_CAPABILITY_RE = re.compile(r"^- \*\*(.+?)\*\*\s*[：:]\s*(.*)$")
 _FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 _HTML_CODE_TAG_RE = re.compile(r"</?(pre|code)\b[^>]*>", re.IGNORECASE)
 _SECTION_RE = re.compile(r"^## (.+?)\s*$")
@@ -501,16 +541,54 @@ def _extract_anchors(text: str) -> set[str]:
     return anchors
 
 
+def _front_matter(fields: dict[str, str]) -> str:
+    lines = ["---"]
+    for key, value in fields.items():
+        lines.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
+    lines.append("---")
+    return "\n".join(lines) + "\n\n"
+
+
+def _doc_front_matter(name: str) -> str:
+    title, description = DOC_META[name]
+    return _front_matter(
+        {
+            "title": title,
+            "description": description,
+            "icon": DOC_ICONS[name],
+            "doc_group": _DOC_GROUP[name],
+            "doc_index": f"{_DOC_INDEX[name]:02d}",
+            "doc_total": str(len(WHITELIST_DOCS)),
+        }
+    )
+
+
+def _icon_shortcode(icon: str) -> str:
+    return f":{icon.replace('/', '-')}:"
+
+
 def _render_doc_cards() -> str:
     lines = ["## 文档导航", ""]
-    for group, names in NAV_GROUPS:
-        lines.extend([f"### {group}", "", '<div class="doc-cards" markdown="1">'])
+    for group_index, (group, names) in enumerate(NAV_GROUPS, start=1):
+        icon = _icon_shortcode(GROUP_ICONS[group])
+        lines.extend(
+            [
+                '<div class="yd-doc-group" markdown="1">',
+                "",
+                f"### {icon} {group} "
+                f'<span class="yd-group-index">{group_index:02d}</span>',
+                "",
+                '<div class="doc-cards" markdown="1">',
+            ]
+        )
         for name in names:
             title, desc = DOC_META[name]
             lines.extend(
                 [
                     "",
                     '<div class="doc-card" markdown="1">',
+                    "",
+                    f'<span class="yd-card-index">{_DOC_INDEX[name]:02d}</span>',
                     "",
                     f"**[{title}](docs/{name})**",
                     "",
@@ -519,7 +597,7 @@ def _render_doc_cards() -> str:
                     "</div>",
                 ]
             )
-        lines.extend(["", "</div>", ""])
+        lines.extend(["", "</div>", "", "</div>", ""])
     return "\n".join(lines).rstrip()
 
 
@@ -535,35 +613,115 @@ def _trim_blank_edges(
     return lines[start:end]
 
 
+def _parse_homepage_preamble(
+    preamble: list[tuple[int, str]],
+) -> tuple[list[tuple[int, str]], list[tuple[str, str, int]]]:
+    lines = [
+        (lineno, line)
+        for lineno, line in preamble
+        if "img.shields.io" not in line
+    ]
+    h1_pos: int | None = None
+    cap_pos: int | None = None
+    for pos, (_, line) in enumerate(lines):
+        if h1_pos is None and _H1_RE.match(line):
+            h1_pos = pos
+            continue
+        if line.strip() == "**核心能力**":
+            cap_pos = pos
+            break
+    if h1_pos is None:
+        raise SyncError("README.md: 缺少必需标题 #")
+    if cap_pos is None:
+        raise SyncError("README.md: 缺少必需内容 **核心能力**")
+
+    hero_lines = _trim_blank_edges(lines[h1_pos:cap_pos])
+    capabilities: list[tuple[str, str, int]] = []
+    for lineno, line in lines[cap_pos + 1 :]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        match = _CAPABILITY_RE.match(stripped)
+        if not match:
+            raise SyncError(f"README.md:{lineno}: 无法解析核心能力条目")
+        name = match.group(1).strip()
+        description = match.group(2).strip()
+        if not name or not description:
+            raise SyncError(f"README.md:{lineno}: 核心能力缺少说明")
+        capabilities.append((name, description, lineno))
+    if not capabilities:
+        raise SyncError("README.md: 缺少必需内容 **核心能力**")
+    return hero_lines, capabilities
+
+
+def _render_capabilities(
+    capabilities: list[tuple[str, str, int]],
+) -> list[tuple[int | None, str]]:
+    lines: list[tuple[int | None, str]] = [
+        (None, "## 核心能力"),
+        (None, ""),
+        (None, '<div class="yd-cap-grid" markdown="1">'),
+        (None, ""),
+    ]
+    for index, (name, description, lineno) in enumerate(capabilities, start=1):
+        lines.extend(
+            [
+                (None, '<div class="yd-cap-card" markdown="1">'),
+                (None, ""),
+                (None, f'<span class="yd-cap-index">{index:02d}</span>'),
+                (None, ""),
+                (None, f"**{name}**"),
+                (None, ""),
+                (lineno, description),
+                (None, ""),
+                (None, "</div>"),
+                (None, ""),
+            ]
+        )
+    lines.append((None, "</div>"))
+    return lines
+
+
 def build_homepage(readme_text: str, repo_root: Path) -> str:
     """Build the MkDocs homepage from the YunBot README."""
     preamble, sections = _split_readme_sections(readme_text)
-    preamble_lines = _trim_blank_edges(
-        [
-            (lineno, line)
-            for lineno, line in preamble
-            if "img.shields.io" not in line
-        ]
-    )
-    preamble_text = "\n".join(line for _, line in preamble_lines)
-    if "**核心能力**" not in preamble_text:
-        raise SyncError("README.md: 缺少必需内容 **核心能力**")
     for name in _REQUIRED_SECTIONS:
         if name not in sections:
             raise SyncError(f"README.md: 缺少必需小节 ## {name}")
+    hero_lines, capabilities = _parse_homepage_preamble(preamble)
 
+    hero_part: list[tuple[int | None, str]] = [
+        (None, '<div class="yd-hero" markdown="1">'),
+        (None, ""),
+        (None, '<p class="yd-eyebrow">YUNBOT / 工程手册 · DOCS</p>'),
+        (None, ""),
+        *hero_lines,
+        (None, ""),
+        (
+            None,
+            "[部署指南](docs/deploy-nas.md){ .yd-button .yd-button--primary } "
+            "[快速开始](#快速开始){ .yd-button }",
+        ),
+        (None, ""),
+        (None, "</div>"),
+    ]
     parts: list[list[tuple[int | None, str]]] = [
-        list(preamble_lines),
+        hero_part,
+        _render_capabilities(capabilities),
         [(None, line) for line in _render_doc_cards().splitlines()],
     ]
     for name in _REQUIRED_SECTIONS:
         parts.append(list(_trim_blank_edges(sections[name])))
     parts.append(
         [
+            (None, '<div class="yd-readme-cta" markdown="1">'),
+            (None, ""),
             (
                 None,
                 f"[在 GitHub 查看完整 README]({REPO_URL}/blob/main/README.md)",
-            )
+            ),
+            (None, ""),
+            (None, "</div>"),
         ]
     )
     home_lines: list[tuple[int | None, str]] = []
@@ -687,7 +845,9 @@ def sync(yunbot_dir: Path, out_dir: Path, assets_dir: Path) -> None:
             kind="doc",
             repo_root=yunbot_dir,
         )
-        (out_dir / name).write_text(rewritten, encoding="utf-8")
+        (out_dir / name).write_text(
+            _doc_front_matter(name) + rewritten, encoding="utf-8"
+        )
 
     for rel in EXAMPLE_FILES:
         source_path = docs_dir / rel
@@ -699,7 +859,9 @@ def sync(yunbot_dir: Path, out_dir: Path, assets_dir: Path) -> None:
 
     readme_text = readme_path.read_text(encoding="utf-8")
     homepage = build_homepage(readme_text, yunbot_dir)
-    (out_dir / "index.md").write_text(homepage, encoding="utf-8")
+    (out_dir / "index.md").write_text(
+        "---\nhide: [toc]\n---\n\n" + homepage, encoding="utf-8"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
