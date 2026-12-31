@@ -399,6 +399,32 @@ class SiteBuildTest(unittest.TestCase):
         self.assertNotIn(".md-typeset__table", css)
         self.assertNotIn(".md-clipboard", css)
 
+    def test_mobile_drawer_controls_align_with_nav_rows(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("width: 244px", css)
+        self.assertRegex(
+            css,
+            r"\.md-sidebar--primary\s*\{[^}]*width:\s*min\(var\(--yd-sidebar-width\), 86vw\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.md-nav--primary > \.md-nav__source\s*\{\s*display: block;\s*padding: var\(--yd-space-3\) 0 0;\s*\}",
+        )
+        self.assertRegex(
+            css,
+            r"\.md-nav--primary > \.md-nav__source \.md-source\s*\{[^}]*width: 100%;[^}]*min-height: 44px;[^}]*justify-content: flex-start;[^}]*\}",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-drawer-search\s*\{[^}]*width: 100%;[^}]*min-height: 44px;[^}]*margin: var\(--yd-space-2\) 0 0;[^}]*padding: 0 var\(--yd-space-3\) 0 10px;[^}]*\}",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-drawer-search svg\s*\{[^}]*width: 20px;[^}]*height: 20px;[^}]*\}",
+        )
+
     def test_mobile_toc_rendered_in_drawer(self):
         operations = self.read_html("operations/index.html")
         self.assertIn("yd-mobile-toc", operations)
