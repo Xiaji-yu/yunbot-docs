@@ -1,0 +1,12 @@
+src/
+site/
+.venv/
+__pycache__/
+*.pyc
+current
+releases/
+logs/*
+!logs/.gitkeep
+*.tmp*
+.pytest_cache/
+.superpowers/
