@@ -328,6 +328,38 @@ class SyncDocsTest(unittest.TestCase):
         with self.assertRaises(SyncError):
             build_homepage(missing_desc, self.repo)
 
+    def test_sync_strips_upstream_front_matter(self):
+        upstream = (
+            "---\n"
+            "title: 上游标题\n"
+            "tags:\n"
+            "  - 架构\n"
+            "---\n"
+            "\n"
+            "# 正文标题\n"
+            "\n"
+            "正文。\n"
+        )
+        doc = self.repo / "docs" / "memory-and-persona.md"
+        doc.write_text(upstream, encoding="utf-8")
+        out = self.tmp / "out"
+        sync(self.repo, out, self.assets)
+        meta, body = parse_front_matter(
+            (out / "memory-and-persona.md").read_text(encoding="utf-8")
+        )
+        self.assertEqual(meta["title"], DOC_META["memory-and-persona.md"][0])
+        self.assertTrue(body.startswith("# 正文标题"), body)
+        self.assertNotIn("tags:", body)
+        self.assertNotIn("上游标题", body)
+
+        doc.write_text(
+            upstream.replace("正文。", "[坏链](missing.md)"), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(
+            SyncError, r"docs/memory-and-persona\.md:9:"
+        ):
+            sync(self.repo, out, self.assets)
+
     def test_homepage_readme_link_errors_keep_original_lineno(self):
         intro_line = next(
             index

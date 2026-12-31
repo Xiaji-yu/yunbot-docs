@@ -269,18 +269,166 @@ class SiteBuildTest(unittest.TestCase):
 
         for page in self.site.rglob("*.html"):
             content = page.read_text(encoding="utf-8")
-            for attr in ("href", "src"):
+            for attr in ("href", "src", "srcset"):
                 for match in re.finditer(rf'{attr}="([^"]*)"', content):
                     value = match.group(1)
-                    if value.startswith("/") and not value.startswith("//"):
-                        self.assertTrue(
-                            value.startswith("/yunbot/docs/"),
-                            f"{page}: 根绝对路径逃出子路径 {attr}={value!r}",
-                        )
+                    for candidate in value.split(",") if attr == "srcset" else [value]:
+                        candidate = candidate.strip().split(" ")[0]
+                        if candidate.startswith("/") and not candidate.startswith("//"):
+                            self.assertTrue(
+                                candidate.startswith("/yunbot/docs/"),
+                                f"{page}: 根绝对路径逃出子路径 {attr}={candidate!r}",
+                            )
+                        if attr == "srcset" and candidate:
+                            self.assertFalse(
+                                candidate.startswith(("http://", "https://", "//")),
+                                f"{page}: srcset 外链 {candidate!r}",
+                            )
             for match in re.finditer(r"<(script|link)\b[^>]*>", content):
                 tag = match.group(0)
                 self.assertNotIn("unpkg.com", tag, str(page))
                 self.assertNotIn("cdn.jsdelivr.net", tag, str(page))
+
+    def test_design_tokens_complete(self):
+        tokens = (REPO_ROOT / "theme" / "assets" / "tokens.css").read_text(
+            encoding="utf-8"
+        )
+        light = re.search(r":root\s*\{(.*?)\}", tokens, re.DOTALL)
+        dark = re.search(
+            r'\[data-md-color-scheme="slate"\]\s*\{(.*?)\}',
+            tokens,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(light)
+        self.assertIsNotNone(dark)
+        light_block = light.group(1)
+        dark_block = dark.group(1)
+        for name, value in {
+            "--yd-paper": "#f4f2eb",
+            "--yd-paper-raised": "#fbfaf5",
+            "--yd-ink": "#18201d",
+            "--yd-accent": "#275d4d",
+            "--yd-line-soft": "#d1d3ca",
+        }.items():
+            self.assertIn(f"{name}: {value}", light_block)
+        for name, value in {
+            "--yd-paper": "#0b1f1a",
+            "--yd-paper-raised": "#122d26",
+            "--yd-ink": "#e9e5d8",
+            "--yd-accent": "#8cc7b5",
+            "--yd-line-soft": "#1e3a32",
+        }.items():
+            self.assertIn(f"{name}: {value}", dark_block)
+        for step, value in enumerate((4, 8, 12, 16, 24, 32, 48, 64), 1):
+            self.assertIn(f"--yd-space-{step}: {value}px", light_block)
+        self.assertIn("--yd-radius-md: 4px", light_block)
+        self.assertIn("--yd-radius-lg: 12px", light_block)
+        self.assertIn("--yd-motion-fast: 160ms", light_block)
+        self.assertIn("--yd-motion-normal: 240ms", light_block)
+
+    def test_custom_css_layout_and_components_contract(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        for selector in (
+            '[data-md-color-scheme="default"]',
+            '[data-md-color-scheme="slate"]',
+            ".md-header",
+            ".md-search__form",
+            ".md-sidebar--primary",
+            ".yd-nav__group",
+            ".yd-nav__link",
+            ".md-typeset",
+            ".yd-hero",
+            ".yd-cap-grid",
+            ".yd-cap-card",
+            ".yd-doc-group",
+            ".doc-cards",
+            ".doc-card",
+            ".yd-readme-cta",
+            ".yd-doc-header",
+            ".md-typeset table",
+            ".md-typeset pre",
+            ".md-typeset blockquote",
+            ".admonition",
+            ".md-nav--secondary",
+            ".md-footer",
+            ":focus-visible",
+            "overflow-x: auto",
+            "prefers-reduced-motion: reduce",
+        ):
+            self.assertIn(selector, css)
+        self.assertIn("@media (max-width: 1099px)", css)
+        self.assertIn("@media (max-width: 767px)", css)
+        self.assertIn("linear-gradient", css)
+        self.assertTrue(
+            "radial-gradient" in css or "linear-gradient" in css
+        )
+        for forbidden in ("http://", "https://", "url(/", "url('/", 'url("/'):
+            self.assertNotIn(forbidden, css)
+
+    def test_stylesheet_urls_and_search_index_stay_under_subpath(self):
+        for name in ("tokens.css", "custom.css"):
+            css_path = self.site / "assets" / name
+            css = css_path.read_text(encoding="utf-8")
+            for raw in re.findall(r"url\(\s*['\"]?([^'\"\)]+)['\"]?\s*\)", css):
+                if raw.startswith("data:"):
+                    continue
+                self.assertFalse(
+                    raw.startswith(("/", "//", "http://", "https://")),
+                    f"{name}: url 逃出子路径或外链 {raw!r}",
+                )
+                self.assertNotIn("..", raw, f"{name}: url 含 .. {raw!r}")
+                target = (css_path.parent / raw).resolve()
+                self.assertTrue(
+                    target.is_file(),
+                    f"{name}: url 目标不存在 {raw!r} -> {target}",
+                )
+
+        data = json.loads(
+            (self.site / "search" / "search_index.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        locations = [doc.get("location", "") for doc in data["docs"]]
+        self.assertTrue(locations)
+        self.assertEqual(locations[0], "")
+        for location in locations:
+            self.assertFalse(
+                location.startswith(("/", "//", "http://", "https://")),
+                location,
+            )
+            self.assertNotIn("..", location)
+        bare = {location.split("#")[0] for location in locations}
+        self.assertIn("", bare)
+        for name in (
+            "deploy-nas",
+            "configuration",
+            "feishu",
+            "features-messaging",
+            "features-memory-and-kb",
+            "features-community",
+            "features-skills",
+            "features-mcp",
+            "features-interaction",
+            "memory-and-persona",
+            "memory-architecture-table",
+            "operations",
+            "restore-drill",
+            "PITFALLS",
+            "web-api-contract",
+            "GENERAL-GUIDELINES",
+        ):
+            self.assertIn(f"{name}/", bare)
+
+    def test_footer_navigation_and_toc_title(self):
+        operations = self.read_html("operations/index.html")
+        self.assertIn("本页目录", operations)
+        self.assertIn('class="md-footer__inner', operations)
+        self.assertIn("md-footer__link--prev", operations)
+        self.assertIn("md-footer__link--next", operations)
+        self.assertIn("内容源", operations)
+        self.assertNotIn("Made with", operations)
 
     def test_docs_nav_and_exclusions(self):
         names = [

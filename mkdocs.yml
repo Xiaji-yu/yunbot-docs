@@ -4,6 +4,7 @@ site_description: YunBot 部署、功能、运维与开发参考文档
 repo_url: https://github.com/Xiaji-yu/YunBot
 repo_name: Xiaji-yu/YunBot
 edit_uri: edit/main/docs/
+copyright: 'YunBot 文档 · 内容源 Xiaji-yu/YunBot · 由 MkDocs Material 构建'
 docs_dir: src
 site_dir: site
 use_directory_urls: true
@@ -16,6 +17,7 @@ theme:
     - navigation.sections
     - navigation.top
     - navigation.tracking
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
@@ -76,6 +78,7 @@ extra_javascript:
   - assets/mermaid.min.js
   - assets/custom.js
 extra:
+  generator: false
   nav_groups:
     - title: 部署与配置
       icon: material/server

@@ -816,6 +816,17 @@ def resolve_yunbot_dir(
     return ensure_cached_yunbot(cache_dir).resolve()
 
 
+def _strip_upstream_front_matter(text: str) -> str:
+    """Blank a leading YAML front matter block, preserving line numbers."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text
+    for index in range(1, len(lines)):
+        if lines[index].strip() in {"---", "..."}:
+            return "\n" * (index + 1) + "".join(lines[index + 1 :])
+    return text
+
+
 def sync(yunbot_dir: Path, out_dir: Path, assets_dir: Path) -> None:
     """Rebuild the MkDocs source directory from a YunBot checkout."""
     yunbot_dir = Path(yunbot_dir)
@@ -838,7 +849,9 @@ def sync(yunbot_dir: Path, out_dir: Path, assets_dir: Path) -> None:
         source_path = docs_dir / name
         if not source_path.is_file():
             raise SyncError(f"缺少文档: docs/{name}")
-        content = source_path.read_text(encoding="utf-8")
+        content = _strip_upstream_front_matter(
+            source_path.read_text(encoding="utf-8")
+        )
         rewritten = rewrite_markdown(
             content,
             source=f"docs/{name}",
