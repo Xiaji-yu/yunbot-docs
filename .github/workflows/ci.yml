@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      YUNBOT_DIR: ${{ github.workspace }}/yunbot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: Xiaji-yu/YunBot
+          path: yunbot
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/
+            /README.md
+      - run: python scripts/sync_docs.py --yunbot-dir yunbot
+      - run: python -m unittest discover tests -v
+      - run: node --test server/test/index.test.cjs
+      - run: mkdocs build --strict
