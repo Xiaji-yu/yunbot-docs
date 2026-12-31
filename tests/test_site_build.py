@@ -367,6 +367,49 @@ class SiteBuildTest(unittest.TestCase):
         for forbidden in ("http://", "https://", "url(/", "url('/", 'url("/'):
             self.assertNotIn(forbidden, css)
 
+    def test_search_breakpoint_is_consistent_for_tablets(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("@media (min-width: 960px)", css)
+        self.assertIn("@media (max-width: 959px)", css)
+        self.assertNotIn("@media (min-width: 1100px)", css)
+        self.assertRegex(
+            css,
+            r'@media \(min-width: 960px\)\s*\{[^@]*?\.md-header__button\[for="__search"\]',
+            "960px 起应隐藏折叠态搜索触发按钮",
+        )
+        self.assertRegex(
+            css,
+            r"@media \(max-width: 959px\)\s*\{[^@]*?\.md-search\s*\{",
+            "960px 以下才应把搜索折叠为触发按钮",
+        )
+
+    def test_table_and_copy_button_selectors_match_material_dom(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(".md-typeset table:not([class])", css)
+        self.assertIn(".md-typeset table:not([class]) td", css)
+        self.assertIn(".md-typeset table:not([class]) th", css)
+        self.assertIn(".md-code__nav", css)
+        self.assertIn(".md-code__button", css)
+        self.assertIn("--md-code-bg-color--light", css)
+        self.assertIn("width: 28px", css)
+        self.assertNotIn(".md-typeset__table", css)
+        self.assertNotIn(".md-clipboard", css)
+
+    def test_mobile_toc_rendered_in_drawer(self):
+        operations = self.read_html("operations/index.html")
+        self.assertIn("yd-mobile-toc", operations)
+        self.assertIn("本页目录", operations)
+        home = self.read_html("index.html")
+        self.assertNotIn("yd-mobile-toc", home)
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(".yd-mobile-toc", css)
+
     def test_stylesheet_urls_and_search_index_stay_under_subpath(self):
         for name in ("tokens.css", "custom.css"):
             css_path = self.site / "assets" / name
