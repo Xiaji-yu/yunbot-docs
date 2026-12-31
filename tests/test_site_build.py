@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.sync_docs import DOC_ICONS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -91,6 +93,165 @@ class SiteBuildTest(unittest.TestCase):
             "https://github.com/Xiaji-yu/YunBot/blob/main/README.md", html
         )
         self.assertIn('data-md-color-scheme="default"', html)
+
+    def test_theme_config_tokens_and_local_fonts(self):
+        html = self.read_html("index.html")
+        tokens_pos = html.find('href="assets/tokens.css"')
+        custom_pos = html.find('href="assets/custom.css"')
+        self.assertNotEqual(tokens_pos, -1)
+        self.assertNotEqual(custom_pos, -1)
+        self.assertLess(tokens_pos, custom_pos)
+        self.assertNotIn("md-tabs", html)
+
+        fonts = self.site / "assets" / "fonts"
+        for name in (
+            "jetbrains-mono-latin-400-normal.woff2",
+            "jetbrains-mono-latin-700-normal.woff2",
+        ):
+            font = fonts / name
+            self.assertTrue(font.is_file(), name)
+            self.assertGreater(font.stat().st_size, 0, name)
+        self.assertTrue((fonts / "OFL-JetBrainsMono.txt").is_file())
+
+        tokens = (self.site / "assets" / "tokens.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("@font-face", tokens)
+        self.assertIn("font-display: swap", tokens)
+        self.assertIn("--yd-paper", tokens)
+        self.assertIn("--yd-accent", tokens)
+        self.assertIn('[data-md-color-scheme="slate"]', tokens)
+        for step in range(1, 9):
+            self.assertIn(f"--yd-space-{step}", tokens)
+
+        js = (self.site / "assets" / "custom.js").read_text(encoding="utf-8")
+        for forbidden in (".mermaid", "mermaid.run", "mermaid"):
+            self.assertNotIn(forbidden, js)
+        for token in (
+            "aria-label",
+            "role",
+            "tabindex",
+            "keydown",
+            "Enter",
+            "DOMContentLoaded",
+        ):
+            self.assertIn(token, js)
+
+    def test_sidebar_groups_icons_and_active_state(self):
+        html = self.read_html("index.html")
+        groups = re.findall(
+            r'<li\b[^>]*class="[^"]*yd-nav__group(?=[\s"])[^"]*"[^>]*>',
+            html,
+        )
+        self.assertEqual(len(groups), 5)
+        titles = re.findall(
+            r'<div class="yd-nav__group-title">(.*?)</div>',
+            html,
+            re.DOTALL,
+        )
+        self.assertEqual(len(titles), 5)
+        for number, title_html in zip(
+            [f"{i:02d}" for i in range(1, 6)], titles
+        ):
+            self.assertIn("<svg", title_html)
+            self.assertIn(f">{number}<", title_html)
+        indices = re.findall(
+            r'<span class="yd-nav__index"[^>]*>(\d\d)</span>', html
+        )
+        self.assertEqual(
+            indices, [f"{i:02d}" for i in range(1, 17)]
+        )
+
+        deploy = self.read_html("deploy-nas/index.html")
+        active_links = re.findall(
+            r'<a\b[^>]*class="[^"]*md-nav__link--active[^"]*"[^>]*>.*?</a>',
+            deploy,
+            re.DOTALL,
+        )
+        self.assertTrue(
+            any(
+                "NAS 部署指南" in link and 'aria-current="page"' in link
+                for link in active_links
+            ),
+            active_links,
+        )
+        for cls in ("md-nav", "md-nav__list", "md-nav__item", "md-nav__link"):
+            self.assertIn(cls, deploy)
+
+        home_active = re.findall(
+            r'<a\b[^>]*class="[^"]*md-nav__link--active[^"]*"[^>]*>.*?</a>',
+            html,
+            re.DOTALL,
+        )
+        self.assertTrue(
+            any(
+                "首页" in link and 'aria-current="page"' in link
+                for link in home_active
+            ),
+            home_active,
+        )
+
+    def test_static_repo_link_and_no_github_api_component(self):
+        html = self.read_html("index.html")
+        self.assertNotIn('data-md-component="source"', html)
+        self.assertNotIn("api.github.com", html)
+        source_template = (
+            REPO_ROOT / "theme" / "overrides" / "partials" / "source.html"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("data-md-component", source_template)
+        links = re.findall(
+            r'<a\b[^>]*class="[^"]*md-source[^"]*"[^>]*>.*?</a>',
+            html,
+            re.DOTALL,
+        )
+        self.assertTrue(links)
+        for link in links:
+            self.assertIn('href="https://github.com/Xiaji-yu/YunBot"', link)
+            self.assertIn("GitHub", link)
+        self.assertIn("md-source__repository", links[0])
+
+    def test_home_wrapper_doc_header_and_toc_meta(self):
+        home = self.read_html("index.html")
+        self.assertEqual(home.count('class="yd-home"'), 1)
+        self.assertNotIn("yd-doc-header", home)
+        toc_sidebar = re.search(
+            r'<div class="md-sidebar md-sidebar--secondary"[^>]*>', home
+        )
+        if toc_sidebar:
+            self.assertIn("hidden", toc_sidebar.group(0))
+
+        deploy = self.read_html("deploy-nas/index.html")
+        self.assertIn("yd-doc-header", deploy)
+        self.assertIn("DOC 01 / 16", deploy)
+        self.assertIn("部署与配置", deploy)
+        feishu = self.read_html("feishu/index.html")
+        self.assertIn("DOC 03 / 16", feishu)
+
+        for index, name in enumerate(DOC_ICONS, 1):
+            slug = name.removesuffix(".md")
+            page = self.read_html(f"{slug}/index.html")
+            self.assertIn(
+                f"DOC {index:02d} / 16", page, f"{slug} 文档眉标编号"
+            )
+
+        hero = re.search(
+            r'<div class="yd-hero"[^>]*>.*?</div>', home, re.DOTALL
+        )
+        self.assertIsNotNone(hero)
+        self.assertIn('href="deploy-nas/"', hero.group(0))
+        self.assertIn('href="#快速开始"', hero.group(0))
+        cards = re.findall(
+            r'<div class="doc-card"[^>]*>.*?</div>', home, re.DOTALL
+        )
+        self.assertEqual(len(cards), 16)
+        for card in cards:
+            href = re.search(r'href="([^"]+)"', card)
+            self.assertIsNotNone(href, card)
+            self.assertFalse(
+                href.group(1).startswith(("http://", "https://", "/")),
+                href.group(1),
+            )
+            self.assertTrue(href.group(1).endswith("/"), href.group(1))
 
     def test_assets_and_urls_stay_under_subpath(self):
         html = self.read_html("index.html")

@@ -1,0 +1,11 @@
+{#-
+  Static repository link: no dynamic GitHub API widget on every page.
+-#}
+<a href="{{ config.repo_url }}" title="打开 YunBot GitHub 仓库" class="md-source yd-repo-link" target="_blank" rel="noopener">
+  <span class="md-source__icon md-icon" aria-hidden="true">
+    {% include ".icons/fontawesome/brands/github.svg" %}
+  </span>
+  <span class="md-source__repository">
+    GitHub<span class="yd-repo-name"> {{ config.repo_name }}</span>
+  </span>
+</a>

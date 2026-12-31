@@ -1,0 +1,53 @@
+{#-
+  Two-level navigation for YunBot Docs: homepage, five groups, sixteen documents.
+  Keeps Material's md-nav classes so drawer and scroll behaviour keep working.
+-#}
+{% macro render(nav_item, path, level) %}
+  {% if nav_item.children %}
+    {% set group = namespace(icon="material/folder-outline", index="") %}
+    {% for entry in config.extra.nav_groups %}
+      {% if entry.title == nav_item.title %}
+        {% set group.icon = entry.icon %}
+        {% set group.index = entry.index %}
+      {% endif %}
+    {% endfor %}
+    <li class="md-nav__item md-nav__item--nested yd-nav__group{% if nav_item.active %} md-nav__item--active{% endif %}">
+      <div class="yd-nav__group-title">
+        <span class="yd-nav__icon" aria-hidden="true">
+          {% include ".icons/" ~ group.icon ~ ".svg" %}
+        </span>
+        <span class="yd-nav__group-name">{{ nav_item.title }}</span>
+        {% if group.index %}
+          <span class="yd-nav__group-index" aria-hidden="true">{{ group.index }}</span>
+        {% endif %}
+      </div>
+      <nav class="md-nav yd-nav__sub" data-md-level="{{ level + 1 }}" aria-label="{{ nav_item.title }}">
+        <ul class="md-nav__list">
+          {% for child in nav_item.children %}
+            {{ render(child, path ~ "_" ~ loop.index, level + 1) }}
+          {% endfor %}
+        </ul>
+      </nav>
+    </li>
+  {% else %}
+    {% set is_home = nav_item.is_homepage %}
+    {% set is_active = nav_item.active or nav_item == page or (is_home and page.is_homepage) %}
+    <li class="md-nav__item yd-nav__item{% if is_active %} md-nav__item--active{% endif %}{% if is_home %} yd-nav__item--home{% endif %}">
+      <a href="{{ nav_item.url | url }}" class="md-nav__link yd-nav__link{% if is_active %} md-nav__link--active{% endif %}"{% if is_active %} aria-current="page"{% endif %}>
+        <span class="yd-nav__icon" aria-hidden="true">
+          {% if is_home %}
+            {% include ".icons/material/home-outline.svg" %}
+          {% elif nav_item.meta and nav_item.meta.icon %}
+            {% include ".icons/" ~ nav_item.meta.icon ~ ".svg" %}
+          {% else %}
+            {% include ".icons/material/book-open-variant.svg" %}
+          {% endif %}
+        </span>
+        <span class="md-ellipsis yd-nav__title">{{ nav_item.title }}</span>
+        {% if not is_home and nav_item.meta and nav_item.meta.doc_index %}
+          <span class="yd-nav__index" aria-hidden="true">{{ nav_item.meta.doc_index }}</span>
+        {% endif %}
+      </a>
+    </li>
+  {% endif %}
+{% endmacro %}

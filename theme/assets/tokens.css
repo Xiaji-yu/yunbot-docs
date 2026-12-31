@@ -1,0 +1,89 @@
+/* YunBot Docs · 工程图纸设计令牌 */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --yd-paper: #f4f2eb;
+  --yd-paper-raised: #fbfaf5;
+  --yd-paper-sunken: #ebe9e1;
+  --yd-ink: #18201d;
+  --yd-ink-soft: #3d4742;
+  --yd-muted: #626b65;
+  --yd-line: #9fa69f;
+  --yd-line-soft: #d1d3ca;
+  --yd-accent: #275d4d;
+  --yd-accent-soft: #dce8e1;
+  --yd-focus: #1e64d6;
+  --yd-warning: #866315;
+  --yd-warning-soft: #f3e9cb;
+  --yd-success: #2f6a45;
+  --yd-success-soft: #dfece2;
+  --yd-danger: #a33a2b;
+  --yd-danger-soft: #f4dfda;
+  --yd-info: #315f7a;
+  --yd-info-soft: #deebf1;
+
+  --yd-font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  --yd-font-mono: "JetBrains Mono", "PingFang SC", "Noto Sans CJK SC",
+    ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --yd-space-1: 4px;
+  --yd-space-2: 8px;
+  --yd-space-3: 12px;
+  --yd-space-4: 16px;
+  --yd-space-5: 24px;
+  --yd-space-6: 32px;
+  --yd-space-7: 48px;
+  --yd-space-8: 64px;
+
+  --yd-radius-sm: 2px;
+  --yd-radius-md: 4px;
+  --yd-radius-lg: 12px;
+
+  --yd-motion-fast: 160ms;
+  --yd-motion-normal: 240ms;
+  --yd-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --yd-header-height: 56px;
+  --yd-container: 1480px;
+  --yd-sidebar-width: 264px;
+  --yd-toc-width: 220px;
+  --yd-content-width: 820px;
+  --yd-home-width: 1120px;
+}
+
+[data-md-color-scheme="slate"] {
+  --yd-paper: #0b1f1a;
+  --yd-paper-raised: #122d26;
+  --yd-paper-sunken: #081713;
+  --yd-ink: #e9e5d8;
+  --yd-ink-soft: #c3c9bd;
+  --yd-muted: #8c9b92;
+  --yd-line: #48685c;
+  --yd-line-soft: #1e3a32;
+  --yd-accent: #8cc7b5;
+  --yd-accent-soft: #163a31;
+  --yd-focus: #7ab7ff;
+  --yd-warning: #d6b45c;
+  --yd-warning-soft: #3b321c;
+  --yd-success: #7cc09a;
+  --yd-success-soft: #183a2a;
+  --yd-danger: #e18b7d;
+  --yd-danger-soft: #43201b;
+  --yd-info: #7fb5d1;
+  --yd-info-soft: #17303b;
+}

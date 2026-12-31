@@ -13,7 +13,6 @@ theme:
   font: false
   custom_dir: theme/overrides
   features:
-    - navigation.tabs
     - navigation.sections
     - navigation.top
     - navigation.tracking
@@ -55,6 +54,9 @@ markdown_extensions:
         kwds:
           case: lower
   - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
@@ -68,10 +70,28 @@ markdown_extensions:
   - pymdownx.tasklist:
       custom_checkbox: true
 extra_css:
+  - assets/tokens.css
   - assets/custom.css
 extra_javascript:
   - assets/mermaid.min.js
   - assets/custom.js
+extra:
+  nav_groups:
+    - title: 部署与配置
+      icon: material/server
+      index: "01"
+    - title: 功能手册
+      icon: material/book-open-variant
+      index: "02"
+    - title: 记忆与人格
+      icon: material/memory
+      index: "03"
+    - title: 运维与排障
+      icon: material/lifebuoy
+      index: "04"
+    - title: 开发参考
+      icon: material/code-braces
+      index: "05"
 nav:
   - 首页: index.md
   - 部署与配置:
