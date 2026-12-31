@@ -146,7 +146,7 @@ Material 的 `--md-default-bg-color` 映射到 `--yd-paper-raised`（正文纸�
 - 品牌：内联 SVG 标记（墨色方块 + 右下角小强调色方块，参考 YunBot AppShell），后接「YunBot 文档」；在 `theme/overrides/partials/logo.html` 内联实现，不引入图片文件。
 - 去掉 `navigation.tabs`，不再显示 Material 默认顶部 Tab 行。
 - 顶栏布局从左到右：品牌、当前页标题（桌面仅滚动后显示或弱化为等宽面包屑）、弹性留白、搜索框、仓库按钮、主题切换。所有控件 `40px` 高。
-- 搜索框：`40px` 高、最大宽 `420px`，`--yd-paper-sunken` 底、`1px --yd-line-soft` 边框、`4px` 圆角；聚焦时边框变 `--yd-accent` 并显示 `--yd-focus` 焦点环。搜索弹层/结果列表使用纸面卡片、等宽路径与强调色 hover。
+- 搜索：不重写 Material 搜索弹层。桌面（Material 展开搜索框的宽度）直接显示 `partials/search.html` 里的真实 `<input class="md-search__input">`，用 CSS 把 `.md-search` / `.md-search__form` 做成 `40px` 高、最大宽 `420px` 的 `--yd-paper-sunken` 搜索框，聚焦时边框变 `--yd-accent` 并显示 `--yd-focus` 焦点环；输入框本身天然可键盘聚焦。移动端/折叠态保留 Material 顶栏的放大镜触发按钮，打开同一全屏搜索弹层。为了让该触发的 `<label for="__search">` 可键盘操作，`theme/assets/custom.js` 只增加一小段增强：给顶栏搜索触发元素补 `role="button"`、`tabindex="0"` 与 `aria-label="搜索"`，在 Enter/Space 时调用其 `.click()`，并保留原有 Material 搜索逻辑。搜索弹层/结果列表使用纸面卡片、等宽路径与强调色 hover。
 - 仓库按钮：覆盖 `theme/overrides/partials/source.html`，输出静态外链 `<a class="md-source" href="https://github.com/Xiaji-yu/YunBot">`（图标 + `GitHub` 文本，桌面可显示 `Xiaji-yu/YunBot`），**不保留** `data-md-component="source"`，不再请求 `api.github.com`。样式为 `40px` 高纸面描边按钮。
 - 主题切换保持 Material 现有亮/暗逻辑与本地存储，只改为 `40px` 方形按钮。
 
@@ -236,6 +236,7 @@ Material 的 `--md-default-bg-color` 映射到 `--yd-paper-raised`（正文纸�
   - 解析 preamble 中的 H1、简介段落与 `**核心能力**` 列表；保留原文，把能力列表渲染为 `.yd-cap-grid` 卡片。
   - Hero 内的「部署指南」「快速开始」按钮由 `build_homepage` 插入，目标为站内 `deploy-nas/` 与 `#快速开始`，不经过 README 链接改写（或改写后仍为站内相对/锚点）。
   - `_render_doc_cards()` 输出带分组托盘、分组编号/图标、文档编号/标题/描述/箭头的 `.yd-doc-group` / `.doc-cards` / `.doc-card` 结构；卡片标题仍是 `**[标题](docs/name)`，由现有 `rewrite_markdown` 转成站内相对链接（`name/`），测试继续断言所有卡片 href 为站内目录 URL。
+  - 首页托盘、能力卡等由同步脚本生成的图标位置使用 Material 图标短代码（如 `:material-rocket-launch:`）；`mkdocs.yml` 的 `markdown_extensions` 启用 `pymdownx.emoji`，使用 Material 自带的 `material.extensions.emoji.twemoji` 索引与 `material.extensions.emoji.to_svg` 生成器，把短代码渲染为内联 `<svg>`。不新增依赖，不复制图标文件，不产生外部请求；同步脚本本身不导入 Material 包。
   - 保留所有现有 README 链接错误行号映射与断链失败行为；新增标记行号为 `None`，不参与原始 README 行号映射。
 - 新增生成页面的测试断言：每篇文档含对应 front matter；首页含 Hero、能力卡 6 张、5 个分组托盘、16 张带编号卡片；编号连续 01–16；`hide: [toc]` 仅首页；所有 front matter 值可被 MkDocs 正常解析（构建通过即证明）。
 
@@ -243,11 +244,11 @@ Material 的 `--md-default-bg-color` 映射到 `--yd-paper-raised`（正文纸�
 
 | 文件 | 职责 |
 |------|------|
-| `mkdocs.yml` | 移除 `navigation.tabs`，保留 `navigation.sections/top/tracking`、搜索建议、代码复制、编辑、toc.follow；`extra_css` 增加 `assets/tokens.css`（在 `assets/custom.css` 前）；引入 `extra` 中的分组图标映射（若模板需要）；保持 `theme.font: false` 与现有 nav 白名单。 |
+| `mkdocs.yml` | 移除 `navigation.tabs`，保留 `navigation.sections/top/tracking`、搜索建议、代码复制、编辑、toc.follow；`extra_css` 增加 `assets/tokens.css`（在 `assets/custom.css` 前）；`markdown_extensions` 增加 `pymdownx.emoji`（Material 自带索引与生成器，渲染内联 SVG 图标）；引入 `extra` 中的分组图标映射（若模板需要）；保持 `theme.font: false` 与现有 nav 白名单。 |
 | `theme/assets/tokens.css` | 新建。`@font-face` JetBrains Mono、亮/暗 `--yd-*` token、间距/圆角/动效变量。 |
 | `theme/assets/custom.css` | 重写。Material 变量映射、顶栏、搜索、侧栏、文章、首页、卡片/托盘、代码/表格/提示块、目录、页脚、响应式、暗色、无障碍焦点与 reduced-motion。 |
 | `theme/assets/fonts/` | 新建。JetBrains Mono 400/700 woff2 与 `OFL-JetBrainsMono.txt`（从 YunBot 仓库复制）。 |
-| `theme/assets/custom.js` | 保留文件与引入，内容保持无 Mermaid 重复渲染；除非实现需要，否则不加行为（当前只保留说明注释）。 |
+| `theme/assets/custom.js` | 保留文件与引入，不含 Mermaid 重复渲染；只增加一小段增强：让顶栏折叠态的搜索触发 `<label for="__search">` 可键盘聚焦并用 Enter/Space 打开搜索弹层（其余 Material 交互不碰）。 |
 | `theme/overrides/partials/logo.html` | 新建。内联 SVG 品牌标记。 |
 | `theme/overrides/partials/source.html` | 新建。静态仓库按钮，移除 `data-md-component="source"`，避免 `api.github.com` 请求。 |
 | `theme/overrides/partials/nav-item.html` | 新建。两层自定义导航渲染：分组头图标/编号、文档图标/编号、激活与 hover 结构、抽屉兼容。 |
