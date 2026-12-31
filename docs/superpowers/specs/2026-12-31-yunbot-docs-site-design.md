@@ -106,6 +106,7 @@ yunbot-docs/
 - 外链（`http://`、`https://`、`mailto:`）与纯锚点（`#...`）保持原样。
 - 指向 16 篇文档或 `examples/*` 的相对链接保持站内相对路径，锚点保留。
 - 指向站点外仓库路径的链接（`../README.md`、`../BACKLOG.md`、`../CHANGELOG.md`、`review/*`、`../tests/conftest.py` 等）及被排除的 `plan-tts.md`、`plan-web-refactor.md` 改写为 `https://github.com/Xiaji-yu/YunBot/blob/main/<仓库相对路径>`（文件用 `blob`，目录用 `tree`），锚点保留。
+- 首页来自 README 摘录：指向首页中**未收录**小节的页内锚点（如 `#平台支持与移植边界`），改写为 `https://github.com/Xiaji-yu/YunBot/blob/main/README.md#<原锚点>`，避免指向不存在的首页标题。
 - 改写后仍无法解析的相对链接直接让同步失败并列出文件与行号，不静默放过。
 
 **首页生成 `src/index.md`**：
@@ -149,7 +150,7 @@ yunbot-docs/
 零依赖，只用 Node 内置模块（`http`/`fs`/`path`/`zlib`/`crypto`），对齐 `xiaji-home` 的实现风格但去掉 SPA 回退：
 
 - 环境变量：`PORT`（默认 `4180`）、`HOST`（默认 `127.0.0.1`）、`DOC_ROOT`（默认 `<仓库>/current`）。每次请求按 `current` 符号链接解析真实文件，切换发布无需 reload。
-- 只允许 `GET`/`HEAD`，其余 405；`/healthz` 返回 200 `ok`。
+- 只允许 `GET`/`HEAD`，其余 405；`/healthz` 返回 200 和固定标识文本 `yunbot-docs ok`（不与其他站点的 SPA 回退混淆）。
 - 目录路径 → `index.html`；未知路径返回 404（如存在 `404.html` 则返回其内容并带 404 状态），无 SPA 回退。
 - 路径安全：解码后拒绝 `..`、NUL 和逃出根目录的真实路径；只响应仓库发布目录内的文件。
 - 压缩：`Accept-Encoding` 优先 brotli，其次 gzip；压缩结果内存缓存；带 `Vary: Accept-Encoding`。
@@ -189,16 +190,17 @@ location ^~ /yunbot/docs/ {
 - 本地开发：`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`，`YUNBOT_DIR=../yunbot .venv/bin/python scripts/sync_docs.py`，`.venv/bin/mkdocs serve`。
 - 线上目录：`/var/www/yunbot-docs`（与 `xiaji-home`、`fts-blog` 同处 `/var/www`，由 `xiaji` 拥有；需一次性 `sudo mkdir /var/www/yunbot-docs && sudo chown xiaji:xiaji /var/www/yunbot-docs`）。
 - `scripts/deploy.sh` 在服务器上以 `xiaji` 运行（拒绝 root）：
-  1. `git pull --ff-only` 更新文档站仓库；工作区不干净则提示并退出。
+  1. `git pull --ff-only` 更新文档站仓库；工作区不干净则提示并退出。记录更新前后提交，检测 `server/index.cjs`、`ecosystem.config.cjs` 是否变化。
   2. 首次或 `requirements.txt` 变化时创建/更新 `.venv`。
   3. 更新 `~/.cache/yunbot-docs/yunbot` 浅克隆到 `origin/main`。
   4. 运行 `sync_docs.py`（失败即停）。
   5. `mkdocs build --strict` 输出到 `releases/<UTC 时间戳>/` 新目录（失败即停，旧版本不动）。
-  6. 原子切换：创建临时符号链接指向新 release，`mv -Tf` 替换 `current`；保留最近 5 个 release。
-  7. 若 PM2 中无 `yunbot-docs` 则 `pm2 start ecosystem.config.cjs`，并 `pm2 save`；已存在时无需 reload（服务器每次请求跟随 `current`）。
-  8. 健康检查：`http://127.0.0.1:4180/healthz` 与公开地址 `https://xiaji.xin/yunbot/docs/` 均返回 200；失败时把 `current` 指回上一个 release 并退出非零。
-- 回滚：`ln -sfn releases/<旧时间戳> current.tmp && mv -Tf current.tmp current`，然后 `curl -fsS http://127.0.0.1:4180/healthz`。
-- 首次上线一次性步骤写进 README：建 GitHub 仓库并推送、服务器建目录并克隆、执行 `deploy.sh`、`pm2 save`、贴 Nginx 片段并 reload。
+  6. 原子切换：创建临时符号链接指向新 release，`mv -Tf` 替换 `current`；保留最近 5 个 release。纯内容发布到此即可，运行中的 Node 进程每次请求跟随 `current`，无需 reload。
+  7. 服务端代码/ecosystem 有变化时：默认打印明确提示要求手动 `pm2 reload yunbot-docs`（或 `pm2 start ecosystem.config.cjs`）并退出非零，不假装已完成代码上线；设置 `RESTART_SERVER=1` 时脚本自动执行 `pm2 reload`/`start` 与 `pm2 save`。若 PM2 中尚无 `yunbot-docs`，首次直接 `pm2 start ecosystem.config.cjs && pm2 save`。
+  8. 本地健康检查（必过）：`http://127.0.0.1:4180/healthz` 响应体必须是 `yunbot-docs ok`，且本地首页包含文档站标识；失败时把 `current` 指回上一个 release 并退出非零。
+  9. 公网检查（可选）：`CHECK_PUBLIC=1` 时额外请求 `https://xiaji.xin/yunbot/docs/healthz`，响应体必须是 `yunbot-docs ok`，避免把 `xiaji-home` 的 200 SPA 回退误判为文档站健康。首次上线在 Nginx 未配置前不开启；配置好后再单独执行验证。
+- 回滚边界：`deploy.sh` 的自动回滚只覆盖文档内容（`current` 符号链接切回旧 release）。服务端代码与 PM2 配置回滚走 `git revert <提交>` + `pm2 reload yunbot-docs`。
+- 首次上线顺序写进 README：建 GitHub 仓库并推送 → 服务器建目录、克隆仓库、`deploy.sh`（本地可达后 `pm2 save`）→ 用户贴 Nginx 片段并 `nginx -t && systemctl reload nginx` → `CHECK_PUBLIC=1 bash scripts/deploy.sh` 验证公网；Nginx 路由先加或后加都不影响 `xiaji-home`，未配置前文档站只在 127.0.0.1:4180 可见。
 
 ### 5.8 CI
 
@@ -212,7 +214,7 @@ location ^~ /yunbot/docs/ {
 4. 中文搜索能命中「长期记忆」「反向 WS」「NAS 部署」这类词；结果高亮可跳转到对应小节。
 5. `memory-and-persona.md` 的 3 张 Mermaid 图在断网环境仍能渲染；页面无外网 CDN 请求。
 6. `tests/test_sync_docs.py` 全绿；`mkdocs build --strict` 对断链/断锚点报错失败。
-7. 服务器执行 `bash scripts/deploy.sh` 一次成功；脚本可重复执行；构建失败时 `current` 与线上页面不变；`curl http://127.0.0.1:4180/healthz` 返回 200。
+7. 服务器执行 `bash scripts/deploy.sh` 一次成功；脚本可重复执行；构建失败时 `current` 与线上页面不变；`curl http://127.0.0.1:4180/healthz` 返回 200 且正文为 `yunbot-docs ok`；`CHECK_PUBLIC=1` 时公网健康检查同样校验该正文。
 8. 文档站进程为 PM2 的 `yunbot-docs`，只监听 `127.0.0.1:4180`；`https://xiaji.xin/` 与 `xiaji-home` 功能不受影响；服务器重启后 PM2 能拉起服务（`pm2 save` 验证）。
 9. 文档更新流程可复现：在 `yunbot` 改一篇文档并推送后，线上重新执行 `deploy.sh` 即可看到更新，无需改 `yunbot-docs` 仓库。
 
