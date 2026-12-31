@@ -38,11 +38,16 @@ fi
 # 2. Python 虚拟环境
 if [[ ! -x .venv/bin/python ]]; then
   log "创建 .venv…"
-  python3 -m venv .venv
+  rm -rf .venv
+  if ! python3 -m venv .venv; then
+    log "ensurepip 不可用，改用 --without-pip --system-site-packages 创建 .venv…"
+    rm -rf .venv
+    python3 -m venv --without-pip --system-site-packages .venv
+  fi
 fi
 if [[ ! -x .venv/bin/python || "$REQS_CHANGED" -eq 1 || ! -f .venv/.requirements-installed ]]; then
   log "安装 Python 依赖…"
-  .venv/bin/python -m pip install -q -r requirements.txt
+  .venv/bin/python -m pip install -q --timeout 60 --retries 5 -r requirements.txt
   cp requirements.txt .venv/.requirements-installed
 fi
 
