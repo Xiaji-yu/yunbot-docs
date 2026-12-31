@@ -69,8 +69,21 @@ class SiteBuildTest(unittest.TestCase):
     def test_home_cards_and_theme_assets(self):
         html = self.read_html("index.html")
         self.assertIn('class="doc-cards"', html)
-        self.assertIn('href="operations/"', html)
-        self.assertIn('href="feishu/"', html)
+        cards = re.findall(
+            r'<div class="doc-card"[^>]*>.*?</div>', html, re.DOTALL
+        )
+        self.assertEqual(len(cards), 16)
+        card_html = "\n".join(cards)
+        self.assertIn('href="operations/"', card_html)
+        self.assertIn('href="feishu/"', card_html)
+        for card in cards:
+            href = re.search(r'href="([^"]+)"', card)
+            self.assertIsNotNone(href, card)
+            self.assertFalse(
+                href.group(1).startswith(("http://", "https://", "/")),
+                f"首页卡片应指向站内页面: {href.group(1)!r}",
+            )
+            self.assertTrue(href.group(1).endswith("/"), href.group(1))
         self.assertIn('assets/custom.css', html)
         self.assertIn('assets/custom.js', html)
         self.assertNotIn("img.shields.io", html)
@@ -190,6 +203,27 @@ class SiteBuildTest(unittest.TestCase):
             )
         )
         self.assertTrue(any("\u200b" in doc["text"] for doc in docs))
+
+    def test_no_external_fonts_or_scripts(self):
+        for page in self.site.rglob("*.html"):
+            html = page.read_text(encoding="utf-8")
+            for marker in ("fonts.googleapis.com", "fonts.gstatic.com"):
+                self.assertNotIn(marker, html, str(page))
+            for match in re.finditer(r'<script\b[^>]*\bsrc="([^"]*)"', html):
+                self.assertFalse(
+                    match.group(1).startswith(("http://", "https://", "//")),
+                    f"{page}: 外部脚本 {match.group(1)!r}",
+                )
+            for match in re.finditer(r"<link\b[^>]*>", html):
+                tag = match.group(0)
+                if 'rel="canonical"' in tag:
+                    continue
+                href = re.search(r'href="([^"]*)"', tag)
+                if href:
+                    self.assertFalse(
+                        href.group(1).startswith(("http://", "https://", "//")),
+                        f"{page}: 外部资源 {tag!r}",
+                    )
 
     def test_strict_build_fails_on_broken_link_and_anchor(self):
         with tempfile.TemporaryDirectory(prefix="yunbot-docs-strict-") as tmp:

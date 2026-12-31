@@ -441,7 +441,7 @@ def _render_doc_cards() -> str:
                     "",
                     '<div class="doc-card" markdown="1">',
                     "",
-                    f"**[{title}]({name})**",
+                    f"**[{title}](docs/{name})**",
                     "",
                     desc,
                     "",

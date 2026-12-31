@@ -10,6 +10,7 @@ use_directory_urls: true
 theme:
   name: material
   language: zh
+  font: false
   custom_dir: theme/overrides
   features:
     - navigation.tabs

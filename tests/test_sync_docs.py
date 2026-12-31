@@ -172,6 +172,10 @@ class SyncDocsTest(unittest.TestCase):
         self.assertEqual(
             set(DOC_META), set(WHITELIST_DOCS)
         )
+        for name in WHITELIST_DOCS:
+            title, _ = DOC_META[name]
+            self.assertIn(f"**[{title}]({name})**", homepage)
+            self.assertNotIn(f"blob/main/{name}", homepage)
         grouped = [name for _, names in NAV_GROUPS for name in names]
         self.assertEqual(len(grouped), 16)
         self.assertEqual(len(set(grouped)), 16)
