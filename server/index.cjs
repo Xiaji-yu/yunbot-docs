@@ -12,6 +12,11 @@ const MAX_COMPRESSION_CACHE = 200;
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 const DEFAULT_CACHE = 'public, max-age=3600';
 const HASHED_ASSET_RE = /\.[0-9a-f]{8,}\.(?:min\.)?[a-z0-9]+$/i;
+const BROTLI_OPTIONS = {
+  params: {
+    [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+  },
+};
 
 const MIME_TYPES = new Map(Object.entries({
   '.html': 'text/html; charset=utf-8',
@@ -133,6 +138,28 @@ function createStaticServer(options = {}) {
     compressionCache.set(key, value);
   }
 
+  function compressFile(key, raw, encoding) {
+    let pending = compressionCache.get(key);
+    if (pending) return pending;
+    pending = new Promise((resolve, reject) => {
+      const done = (err, result) => {
+        if (err) {
+          compressionCache.delete(key);
+          reject(err);
+          return;
+        }
+        resolve(result);
+      };
+      if (encoding === 'br') {
+        zlib.brotliCompress(raw, BROTLI_OPTIONS, done);
+      } else {
+        zlib.gzip(raw, done);
+      }
+    });
+    putCompressed(key, pending);
+    return pending;
+  }
+
   function sendHealth(req, res) {
     res.writeHead(200, {
       'Content-Type': 'text/plain; charset=utf-8',
@@ -179,12 +206,7 @@ function createStaticServer(options = {}) {
     let etag = `"${hash}"`;
     if (encoding) {
       const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}:${encoding}`;
-      let cached = compressionCache.get(cacheKey);
-      if (!cached) {
-        cached = encoding === 'br' ? zlib.brotliCompressSync(raw) : zlib.gzipSync(raw);
-        putCompressed(cacheKey, cached);
-      }
-      body = cached;
+      body = await compressFile(cacheKey, raw, encoding);
       etag = `"${hash}-${encoding}"`;
     }
 

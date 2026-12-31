@@ -1,8 +1,2 @@
-// 延迟检查未被 Material 渲染的 Mermaid 节点，按需初始化本地 mermaid。
-window.addEventListener("load", () => {
-  setTimeout(() => {
-    const nodes = document.querySelectorAll(".md-content .mermaid");
-    if (!nodes.length || typeof mermaid === "undefined") return;
-    mermaid.run({ nodes });
-  }, 1500);
-});
+// Mermaid 图表由 Material 内置集成加载本地 mermaid.min.js 渲染；
+// 这里不再额外触发渲染，避免重复处理已生成的图表节点。

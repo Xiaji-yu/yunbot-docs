@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const crypto = require('node:crypto');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 
@@ -240,6 +241,27 @@ test('test_compression_negotiation_and_vary', async () => {
     });
     assert.equal(head.headers['content-encoding'], 'br');
     assert.equal(head.body.length, 0);
+  } finally {
+    await app.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('test_large_brotli_response_does_not_block_event_loop', async () => {
+  const { tmp, root } = makeFixture();
+  const big = crypto.randomBytes(2 * 1024 * 1024);
+  fs.writeFileSync(path.join(root, 'assets', 'big.a1b2c3d4.js'), big);
+  const app = await startServer(root);
+  try {
+    const started = Date.now();
+    const res = await request(app.port, '/assets/big.a1b2c3d4.js', {
+      headers: { 'Accept-Encoding': 'br' },
+    });
+    const elapsed = Date.now() - started;
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-encoding'], 'br');
+    assert.ok(zlib.brotliDecompressSync(res.body).equals(big));
+    assert.ok(elapsed < 800, `cold brotli compression blocked for ${elapsed}ms`);
   } finally {
     await app.close();
     fs.rmSync(tmp, { recursive: true, force: true });

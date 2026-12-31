@@ -150,6 +150,38 @@ class SyncDocsTest(unittest.TestCase):
         self.assertIn("inside `[x](../README.md)` stays", out)
         self.assertIn(f"[real]({REPO_URL}/blob/main/README.md)", out)
 
+    def test_leaves_indented_html_and_fence_edge_cases_untouched(self):
+        text = "\n".join(
+            [
+                "    [indent](../README.md)",
+                "\t[tab](../README.md)",
+                '<pre class="x">',
+                "[pre](../README.md)",
+                "</pre>",
+                "<code>[html-inline](../README.md)</code>",
+                "<code>",
+                "[html-multiline](../README.md)",
+                "</code>",
+                "```markdown",
+                "```python",
+                "[nested](../README.md)",
+                "```",
+                "[after](../README.md)",
+            ]
+        )
+        out = rewrite_markdown(
+            text, source="example.md", kind="doc", repo_root=self.repo
+        )
+        self.assertIn("    [indent](../README.md)", out)
+        self.assertIn("\t[tab](../README.md)", out)
+        self.assertIn('<pre class="x">\n[pre](../README.md)\n</pre>', out)
+        self.assertIn("<code>[html-inline](../README.md)</code>", out)
+        self.assertIn("<code>\n[html-multiline](../README.md)\n</code>", out)
+        self.assertIn(
+            "```markdown\n```python\n[nested](../README.md)\n```", out
+        )
+        self.assertIn(f"[after]({REPO_URL}/blob/main/README.md)", out)
+
     def test_homepage_extracts_sections_cards_and_rewrites(self):
         homepage = build_homepage(README, self.repo)
         self.assertNotIn("img.shields.io", homepage)
@@ -186,11 +218,16 @@ class SyncDocsTest(unittest.TestCase):
         with self.assertRaises(SyncError):
             build_homepage(without_deploy, self.repo)
 
+        bad_lineno = next(
+            index
+            for index, line in enumerate(README.splitlines(), start=1)
+            if line.startswith("执行部署")
+        )
         bad = README.replace(
             "执行部署，详见 [配置说明](docs/configuration.md)。",
             "执行部署，详见 [坏链](docs/nope.md)。",
         )
-        with self.assertRaisesRegex(SyncError, r"README\.md:\d+"):
+        with self.assertRaisesRegex(SyncError, rf"README\.md:{bad_lineno}:"):
             build_homepage(bad, self.repo)
 
     def test_github_slug(self):

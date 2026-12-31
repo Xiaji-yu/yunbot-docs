@@ -172,6 +172,13 @@ class SiteBuildTest(unittest.TestCase):
         self.assertGreater(mermaid_js.stat().st_size, 500 * 1024)
         self.assertTrue((self.site / "assets" / "custom.js").is_file())
 
+    def test_mermaid_no_duplicate_render_fallback(self):
+        custom_js = (self.site / "assets" / "custom.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("mermaid.run", custom_js)
+        self.assertNotIn(".mermaid", custom_js)
+
     def test_edit_link_only_on_docs(self):
         operations = self.read_html("operations/index.html")
         self.assertIn(

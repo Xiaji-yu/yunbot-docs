@@ -45,7 +45,13 @@ if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv --without-pip --system-site-packages .venv
   fi
 fi
+NEED_INSTALL=0
 if [[ ! -x .venv/bin/python || "$REQS_CHANGED" -eq 1 || ! -f .venv/.requirements-installed ]]; then
+  NEED_INSTALL=1
+elif ! cmp -s requirements.txt .venv/.requirements-installed; then
+  NEED_INSTALL=1
+fi
+if [[ "$NEED_INSTALL" -eq 1 ]]; then
   log "安装 Python 依赖…"
   .venv/bin/python -m pip install -q --timeout 60 --retries 5 -r requirements.txt
   cp requirements.txt .venv/.requirements-installed
@@ -73,15 +79,6 @@ ln -sfn "releases/$REL_NAME" "$TMP_LINK"
 mv -Tf "$TMP_LINK" "$APP_DIR/current"
 log "current -> releases/$REL_NAME"
 
-# 清理旧 release，保留最近 5 个
-mapfile -t RELEASES < <(find "$APP_DIR/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
-COUNT="${#RELEASES[@]}"
-if [[ "$COUNT" -gt 5 ]]; then
-  for ((i = 0; i < COUNT - 5; i++)); do
-    rm -rf -- "${APP_DIR}/releases/${RELEASES[$i]}"
-  done
-fi
-
 restore_current() {
   if [[ -n "$OLD_TARGET" ]]; then
     local tmp="$APP_DIR/.current.tmp.$$.restore"
@@ -92,6 +89,33 @@ restore_current() {
     rm -f "$APP_DIR/current"
     log "首次发布失败，已移除 current。"
   fi
+}
+
+cleanup_releases() {
+  local current_target
+  current_target="$(readlink current || true)"
+  mapfile -t RELEASES < <(find "$APP_DIR/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+  local count="${#RELEASES[@]}"
+  if [[ "$count" -le 5 ]]; then
+    return
+  fi
+  local -A protected=()
+  [[ -n "$OLD_TARGET" ]] && protected["${OLD_TARGET##*/}"]=1
+  [[ -n "$current_target" ]] && protected["${current_target##*/}"]=1
+  local to_delete=$((count - 5))
+  local deleted=0
+  local i name
+  for ((i = 0; i < count; i++)); do
+    if [[ "$deleted" -ge "$to_delete" ]]; then
+      break
+    fi
+    name="${RELEASES[$i]}"
+    if [[ -n "${protected[$name]:-}" ]]; then
+      continue
+    fi
+    rm -rf -- "${APP_DIR}/releases/${name}"
+    deleted=$((deleted + 1))
+  done
 }
 
 # 6. PM2 服务
@@ -107,6 +131,7 @@ PM2_DIR="$(dirname "$PM2_BIN")"
 export PATH="$PM2_DIR:$PATH"
 
 RELOADED="否"
+DEFER_RELOAD=0
 if ! "$PM2_BIN" describe yunbot-docs >/dev/null 2>&1; then
   log "首次启动 PM2 应用 yunbot-docs…"
   if ! "$PM2_BIN" start ecosystem.config.cjs || ! "$PM2_BIN" save; then
@@ -116,16 +141,15 @@ if ! "$PM2_BIN" describe yunbot-docs >/dev/null 2>&1; then
   RELOADED="首次启动"
 elif [[ "$SERVER_CHANGED" -eq 1 ]]; then
   if [[ "${RESTART_SERVER:-}" != "1" ]]; then
-    log "服务端代码有变化，内容已发布；请手动执行：pm2 reload yunbot-docs"
-    log "（或带 RESTART_SERVER=1 重跑本脚本）"
-    exit 2
+    DEFER_RELOAD=1
+  else
+    log "服务端代码有变化，reload yunbot-docs…"
+    if ! "$PM2_BIN" reload ecosystem.config.cjs --update-env || ! "$PM2_BIN" save; then
+      restore_current
+      fail "PM2 reload 失败，内容已回滚。"
+    fi
+    RELOADED="是"
   fi
-  log "服务端代码有变化，reload yunbot-docs…"
-  if ! "$PM2_BIN" reload ecosystem.config.cjs --update-env || ! "$PM2_BIN" save; then
-    restore_current
-    fail "PM2 reload 失败，内容已回滚。"
-  fi
-  RELOADED="是"
 fi
 
 # 7/8. 本地健康检查
@@ -159,6 +183,16 @@ if [[ "${CHECK_PUBLIC:-}" == "1" ]]; then
     restore_current
     fail "公网 /yunbot/docs/healthz 正文不符（得到：$PUBLIC_HEALTH）；可能命中了 xiaji-home 的 SPA 回退。"
   fi
+fi
+
+# 10. 健康检查全部通过后再清理旧 release
+cleanup_releases
+
+# 11. 服务端代码变更但未授权自动 reload：内容已确认可用，提示后以 2 退出
+if [[ "$DEFER_RELOAD" -eq 1 ]]; then
+  log "服务端代码有变化，内容已发布；请手动执行：pm2 reload yunbot-docs"
+  log "（或带 RESTART_SERVER=1 重跑本脚本）"
+  exit 2
 fi
 
 log "发布成功：releases/$REL_NAME"

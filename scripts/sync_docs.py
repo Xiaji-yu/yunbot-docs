@@ -138,8 +138,19 @@ DOC_META: dict[str, tuple[str, str]] = {
 _REQUIRED_SECTIONS = ("架构总览", "快速开始", "一键部署")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(\s+\"[^\"]*\")?\)")
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+_HTML_CODE_TAG_RE = re.compile(r"</?(pre|code)\b[^>]*>", re.IGNORECASE)
 _SECTION_RE = re.compile(r"^## (.+?)\s*$")
 _HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+
+
+def _is_fence_close(body: str, fence_char: str, fence_len: int) -> bool:
+    match = _FENCE_CLOSE_RE.match(body)
+    return bool(
+        match
+        and match.group(1)[0] == fence_char
+        and len(match.group(1)) >= fence_len
+    )
 
 
 class SyncError(Exception):
@@ -312,6 +323,63 @@ def _rewrite_line(
     return "".join(out)
 
 
+def _rewrite_line_html_aware(
+    line: str,
+    *,
+    html_stack: list[str],
+    source: str,
+    lineno: int,
+    kind: str,
+    included_anchors: frozenset[str],
+    repo_root: Path | None,
+) -> str:
+    out: list[str] = []
+    pos = 0
+    for match in _HTML_CODE_TAG_RE.finditer(line):
+        segment = line[pos : match.start()]
+        if html_stack:
+            out.append(segment)
+        else:
+            out.append(
+                _rewrite_line(
+                    segment,
+                    source=source,
+                    lineno=lineno,
+                    kind=kind,
+                    included_anchors=included_anchors,
+                    repo_root=repo_root,
+                )
+            )
+        tag_text = match.group(0)
+        out.append(tag_text)
+        tag = match.group(1).lower()
+        if tag_text.startswith("</"):
+            if html_stack and html_stack[-1] == tag:
+                html_stack.pop()
+            elif tag in html_stack:
+                while html_stack:
+                    if html_stack.pop() == tag:
+                        break
+        elif not tag_text.rstrip().endswith("/>"):
+            html_stack.append(tag)
+        pos = match.end()
+    tail = line[pos:]
+    if html_stack:
+        out.append(tail)
+    else:
+        out.append(
+            _rewrite_line(
+                tail,
+                source=source,
+                lineno=lineno,
+                kind=kind,
+                included_anchors=included_anchors,
+                repo_root=repo_root,
+            )
+        )
+    return "".join(out)
+
+
 def rewrite_markdown(
     text: str,
     *,
@@ -319,14 +387,16 @@ def rewrite_markdown(
     kind: str,
     included_anchors: frozenset[str] = frozenset(),
     repo_root: Path | None = None,
+    line_numbers: list[int | None] | None = None,
 ) -> str:
-    """Rewrite relative links in Markdown outside fenced and inline code."""
+    """Rewrite relative links in Markdown outside code blocks and code spans."""
     if kind not in ("doc", "readme"):
         raise ValueError(f"unknown rewrite kind: {kind}")
 
     out: list[str] = []
     fence_char: str | None = None
     fence_len = 0
+    html_stack: list[str] = []
     lines = text.splitlines(keepends=True)
     for lineno, line in enumerate(lines, start=1):
         if line.endswith("\r\n"):
@@ -338,11 +408,7 @@ def rewrite_markdown(
 
         fence_match = _FENCE_RE.match(body)
         if fence_char is not None:
-            if (
-                fence_match
-                and fence_match.group(1)[0] == fence_char
-                and len(fence_match.group(1)) >= fence_len
-            ):
+            if _is_fence_close(body, fence_char, fence_len):
                 fence_char = None
             out.append(line)
             continue
@@ -351,11 +417,22 @@ def rewrite_markdown(
             fence_len = len(fence_match.group(1))
             out.append(line)
             continue
+        if not html_stack and (
+            body.startswith("    ") or body.startswith("\t")
+        ):
+            out.append(line)
+            continue
 
-        rewritten = _rewrite_line(
+        source_lineno = lineno
+        if line_numbers is not None and lineno - 1 < len(line_numbers):
+            mapped = line_numbers[lineno - 1]
+            if mapped is not None:
+                source_lineno = mapped
+        rewritten = _rewrite_line_html_aware(
             body,
+            html_stack=html_stack,
             source=source,
-            lineno=lineno,
+            lineno=source_lineno,
             kind=kind,
             included_anchors=included_anchors,
             repo_root=repo_root,
@@ -364,29 +441,27 @@ def rewrite_markdown(
     return "".join(out)
 
 
-def _split_readme_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    preamble: list[str] = []
-    sections: dict[str, list[str]] = {}
+def _split_readme_sections(
+    text: str,
+) -> tuple[list[tuple[int, str]], dict[str, list[tuple[int, str]]]]:
+    preamble: list[tuple[int, str]] = []
+    sections: dict[str, list[tuple[int, str]]] = {}
     current_name: str | None = None
-    current_lines: list[str] = list(preamble)
+    current_lines: list[tuple[int, str]] = preamble
     fence_char: str | None = None
     fence_len = 0
 
-    for line in text.splitlines():
+    for lineno, line in enumerate(text.splitlines(), start=1):
         fence_match = _FENCE_RE.match(line)
         if fence_char is not None:
-            current_lines.append(line)
-            if (
-                fence_match
-                and fence_match.group(1)[0] == fence_char
-                and len(fence_match.group(1)) >= fence_len
-            ):
+            current_lines.append((lineno, line))
+            if _is_fence_close(line, fence_char, fence_len):
                 fence_char = None
             continue
         if fence_match:
             fence_char = fence_match.group(1)[0]
             fence_len = len(fence_match.group(1))
-            current_lines.append(line)
+            current_lines.append((lineno, line))
             continue
 
         heading = _SECTION_RE.match(line)
@@ -396,9 +471,9 @@ def _split_readme_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
             else:
                 sections[current_name] = current_lines
             current_name = heading.group(1).strip()
-            current_lines = [line]
+            current_lines = [(lineno, line)]
         else:
-            current_lines.append(line)
+            current_lines.append((lineno, line))
     if current_name is None:
         preamble[:] = current_lines
     else:
@@ -413,11 +488,7 @@ def _extract_anchors(text: str) -> set[str]:
     for line in text.splitlines():
         fence_match = _FENCE_RE.match(line)
         if fence_char is not None:
-            if (
-                fence_match
-                and fence_match.group(1)[0] == fence_char
-                and len(fence_match.group(1)) >= fence_len
-            ):
+            if _is_fence_close(line, fence_char, fence_len):
                 fence_char = None
             continue
         if fence_match:
@@ -452,26 +523,57 @@ def _render_doc_cards() -> str:
     return "\n".join(lines).rstrip()
 
 
+def _trim_blank_edges(
+    lines: list[tuple[int, str]],
+) -> list[tuple[int, str]]:
+    start = 0
+    end = len(lines)
+    while start < end and not lines[start][1].strip():
+        start += 1
+    while end > start and not lines[end - 1][1].strip():
+        end -= 1
+    return lines[start:end]
+
+
 def build_homepage(readme_text: str, repo_root: Path) -> str:
     """Build the MkDocs homepage from the YunBot README."""
     preamble, sections = _split_readme_sections(readme_text)
-    preamble_text = "\n".join(
-        line for line in preamble if "img.shields.io" not in line
-    ).strip()
+    preamble_lines = _trim_blank_edges(
+        [
+            (lineno, line)
+            for lineno, line in preamble
+            if "img.shields.io" not in line
+        ]
+    )
+    preamble_text = "\n".join(line for _, line in preamble_lines)
     if "**核心能力**" not in preamble_text:
         raise SyncError("README.md: 缺少必需内容 **核心能力**")
     for name in _REQUIRED_SECTIONS:
         if name not in sections:
             raise SyncError(f"README.md: 缺少必需小节 ## {name}")
 
-    parts = [preamble_text, _render_doc_cards()]
+    parts: list[list[tuple[int | None, str]]] = [
+        list(preamble_lines),
+        [(None, line) for line in _render_doc_cards().splitlines()],
+    ]
     for name in _REQUIRED_SECTIONS:
-        block = "\n".join(sections[name]).strip()
-        parts.append(block)
+        parts.append(list(_trim_blank_edges(sections[name])))
     parts.append(
-        f"[在 GitHub 查看完整 README]({REPO_URL}/blob/main/README.md)"
+        [
+            (
+                None,
+                f"[在 GitHub 查看完整 README]({REPO_URL}/blob/main/README.md)",
+            )
+        ]
     )
-    homepage = "\n\n".join(part for part in parts if part) + "\n"
+    home_lines: list[tuple[int | None, str]] = []
+    for part in parts:
+        if not part:
+            continue
+        if home_lines:
+            home_lines.append((None, ""))
+        home_lines.extend(part)
+    homepage = "\n".join(line for _, line in home_lines) + "\n"
     anchors = frozenset(_extract_anchors(homepage))
     return rewrite_markdown(
         homepage,
@@ -479,6 +581,7 @@ def build_homepage(readme_text: str, repo_root: Path) -> str:
         kind="readme",
         included_anchors=anchors,
         repo_root=repo_root,
+        line_numbers=[lineno for lineno, _ in home_lines],
     )
 
 
