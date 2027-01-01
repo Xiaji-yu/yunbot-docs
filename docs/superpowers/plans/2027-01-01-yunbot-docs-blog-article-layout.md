@@ -359,3 +359,21 @@ Expected: 1440 档 = 左导航 + 左目录（编号、细线轨道）+ 居中标
 - [x] **Step 4: 汇报**
 
 向用户汇报：改动清单、测试结果、三档截图路径，以及 Global Constraints 中的偏差（正文保持 0.78rem、规格行不含比例与浏览、上下篇移到文末、页脚只留信息块、英文分组名只在同步脚本维护）。
+
+---
+
+## 实现记录（2027-01-01）
+
+提交顺序：`e754e93`（同步脚本）→ `e393f12`（结构）→ `769424b`（样式）→ `fe80f06`（目录交互）→ `1e7a6e1`（吸顶与高亮修复）→ `01d56ce`（勾选）。
+
+验证：`.venv/bin/python -m unittest tests.test_site_build tests.test_sync_docs tests.test_deploy_script` → 48 tests OK；`mkdocs build --strict` 通过；1440 / 1280 / 390 三档与首页截图核对，均无横向溢出，目录与左侧导航吸顶生效。
+
+踩坑与结论（后续改主题时先看这里）：
+
+1. **改了 `theme/assets/*` 必须先同步再构建。** `extra_css` 解析到 `src/assets/`，而 `src/` 由 `scripts/sync_docs.py` 从 `theme/assets/` 复制且被 gitignore。顺序：`.venv/bin/python scripts/sync_docs.py --yunbot-dir /home/xiaji/code/yunbot` → `.venv/bin/python -m mkdocs build --strict`；用 `md5sum src/assets/custom.css theme/assets/custom.css site/assets/custom.css` 确认三者一致。
+2. **`body { overflow-x: hidden }` 会让全站 `position: sticky` 失效。** 它把 body 变成滚动容器（computed `overflow: hidden auto`），sticky 元素相对不滚动的 body 定位，于是目录和左侧导航都跟着页面滚走。已改为 `overflow-x: clip`（第 11 章 body 规则）。
+3. **Material 脚本会往 `.md-sidebar` 写内联 `top: 56px`**，压过样式表规则。目录吸顶位置用 `top: calc(var(--yd-header-height) + var(--yd-space-5)) !important` 固定为 80px。
+4. **目录高亮只留自建的一处。** Material `toc.follow` 的 `--active` 与自建 `.yd-toc-active` 判定阈值不同，会同时点亮两项；第 12 章把 `--active` / `--passed` 的字色、边框、背景、字重全部还原。
+5. **Material 的 `.md-nav--secondary .md-nav__title` 自带 sticky + 背景 + box-shadow**（目录标题灰底的来源），第 12 章在 `.yd-doc` 作用域内中和。
+6. **文章页 article 内的 `partials/content.html` 必须直接 include**，不能包 `{% block content %}`——Jinja 嵌套 block 看不到外层 block 里 `{% set %}` 的 `yd_h1` / `yd_body`，会导致正文重复 h1。404 页仍走非 doc 分支的 `{% block content %}`。
+7. **正文 0.78rem 与博客 .95rem 像素等价**（文档站 `html{font-size:125%}` → 1rem = 20px；博客 1rem = 16px），不要照抄博客的 rem 数值。
