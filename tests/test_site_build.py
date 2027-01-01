@@ -414,7 +414,13 @@ class SiteBuildTest(unittest.TestCase):
             ".doc-cards",
             ".doc-card",
             ".yd-readme-cta",
-            ".yd-doc-header",
+            ".yd-doc-head",
+            ".yd-doc-body",
+            ".yd-spec-block",
+            ".yd-post-nav",
+            ".yd-footer-block",
+            ".yd-toc-number",
+            ".yd-toc-progress",
             ".md-typeset table",
             ".md-typeset pre",
             ".md-typeset blockquote",
@@ -426,6 +432,7 @@ class SiteBuildTest(unittest.TestCase):
             "prefers-reduced-motion: reduce",
         ):
             self.assertIn(selector, css)
+        self.assertNotIn(".yd-doc-header", css)
         self.assertIn("@media (max-width: 1099px)", css)
         self.assertIn("@media (max-width: 767px)", css)
         self.assertIn("linear-gradient", css)
@@ -434,6 +441,58 @@ class SiteBuildTest(unittest.TestCase):
         )
         for forbidden in ("http://", "https://", "url(/", "url('/", 'url("/'):
             self.assertNotIn(forbidden, css)
+
+    def test_article_layout_css_matches_blog_metrics(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("12. 文章页照搬博客版式", css)
+        self.assertRegex(
+            css, r"\.md-content\.yd-doc\s*\{[^}]*display:\s*block"
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.yd-doc-body\s*\{[^}]*"
+            r"grid-template-columns:\s*10rem minmax\(0, 45rem\)",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-sidebar--secondary\s*\{[^}]*"
+            r"position:\s*sticky[^}]*align-self:\s*start",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-typeset\s*\{[^}]*font-size:\s*0\.78rem"
+            r"[^}]*line-height:\s*2[^}]*letter-spacing:\s*0\.04em",
+        )
+        self.assertRegex(
+            css, r"\.yd-doc \.yd-doc-head h1\s*\{[^}]*font-size:\s*1\.92rem"
+        )
+        self.assertRegex(
+            css, r"\.yd-doc \.yd-spec-block\s*\{[^}]*font-size:\s*0\.68rem"
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-nav--secondary \.md-nav__link\s*\{[^}]*"
+            r"font-size:\s*0\.64rem",
+        )
+        self.assertRegex(css, r"\.yd-toc-number\s*\{[^}]*font-size:\s*0\.5rem")
+        self.assertRegex(
+            css,
+            r"\.yd-toc-progress\s*\{[^}]*width:\s*2px[^}]*height:\s*0\.88rem",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-post-nav__card:hover\s*\{[^}]*"
+            r"box-shadow:\s*4px 4px 0 var\(--yd-ink\)",
+        )
+        self.assertRegex(
+            css, r"\.yd-footer-block\s*\{[^}]*text-align:\s*center"
+        )
+        self.assertRegex(
+            css,
+            r"@media \(max-width: 1099px\)\s*\{[^@]*\.yd-doc \.yd-doc-body",
+        )
 
     def test_search_breakpoint_is_consistent_for_tablets(self):
         css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(

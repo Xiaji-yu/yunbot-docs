@@ -119,7 +119,6 @@ pre,
 .yd-card-index,
 .yd-cap-index,
 .yd-eyebrow,
-.yd-doc-header__eyebrow,
 .yd-group-index,
 .yd-repo-name {
   font-family: var(--yd-font-mono);
@@ -1011,38 +1010,6 @@ pre,
   position: relative;
 }
 
-.yd-doc-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--yd-space-4);
-  margin-bottom: var(--yd-space-3);
-  padding-right: var(--yd-space-7);
-}
-
-.yd-doc-header__eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--yd-space-3);
-  margin: 0;
-  color: var(--yd-muted);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.yd-doc-header__index {
-  color: var(--yd-accent);
-  font-weight: 700;
-}
-
-.yd-doc-header__group {
-  padding-left: var(--yd-space-3);
-  border-left: 1px solid var(--yd-line-soft);
-  color: var(--yd-muted);
-}
-
 .md-content__button {
   position: absolute;
   top: 32px;
@@ -1787,15 +1754,6 @@ pre,
   .md-content__button {
     top: var(--yd-space-4);
     right: var(--yd-space-4);
-  }
-
-  .yd-doc-header {
-    padding-right: 44px;
-  }
-
-  .yd-doc-header__eyebrow {
-    gap: var(--yd-space-2);
-    font-size: 0.62rem;
   }
 
   .md-typeset {
@@ -2955,24 +2913,6 @@ body[data-md-color-scheme="slate"]::before {
 }
 
 /* Article header and typography */
-.yd-doc-header {
-  justify-content: center;
-  padding-right: 0;
-  margin-bottom: var(--yd-space-3);
-}
-
-.yd-doc-header__eyebrow {
-  justify-content: center;
-  color: var(--yd-muted);
-  font-family: var(--yd-font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
-}
-
-.yd-doc-header__index {
-  color: var(--yd-ink);
-}
-
 .md-content__button {
   border-radius: 0;
   background: var(--yd-paper-raised);
@@ -3285,5 +3225,320 @@ body[data-md-color-scheme="slate"]::before {
   .md-nav--primary .md-nav__link {
     font-size: 0.74rem;
     letter-spacing: 0;
+  }
+}
+
+/* ==========================================================================
+   12. 文章页照搬博客版式（方案 B）
+   标题区 + 规格行通栏，目录左置，正文 900px，文末上下篇，页脚居中 mono。
+   全部选择器限定在 .yd-doc 作用域内，不影响首页与 404。
+   ========================================================================== */
+
+.md-content.yd-doc {
+  display: block;
+  padding: 0 0 0 var(--yd-space-5);
+}
+
+/* 标题区：居中大标题 + 通栏细线 + 规格行 */
+.yd-doc .yd-doc-head {
+  position: relative;
+  padding: var(--yd-space-8) 0 var(--yd-space-6);
+  text-align: center;
+}
+
+.yd-doc .yd-doc-head h1 {
+  margin: 0;
+  color: var(--yd-ink);
+  font-size: 1.92rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.yd-doc .yd-doc-head .headerlink {
+  display: none;
+}
+
+.yd-doc .yd-doc-head .md-content__button {
+  top: var(--yd-space-6);
+  right: 0;
+}
+
+.yd-doc .yd-divider {
+  margin: var(--yd-space-5) 0;
+  border: 0;
+  border-top: 1px solid var(--yd-line);
+}
+
+.yd-doc .yd-spec-block {
+  margin: 0;
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  line-height: 1.9;
+  text-align: center;
+}
+
+.yd-doc .yd-spec-label {
+  color: var(--yd-ink);
+  font-weight: 700;
+}
+
+.yd-doc .yd-spec-block strong {
+  color: var(--yd-ink);
+  font-weight: 600;
+}
+
+/* 正文区：左目录 + 右侧正文 */
+.yd-doc .yd-doc-body {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 45rem);
+  gap: var(--yd-space-7);
+  align-items: start;
+}
+
+.yd-doc .yd-doc-body > .md-content__inner {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.yd-doc .md-sidebar--secondary {
+  position: sticky;
+  top: calc(var(--yd-header-height) + var(--yd-space-5));
+  align-self: start;
+  width: auto;
+  max-width: 10rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.yd-doc .md-sidebar--secondary .md-sidebar__inner {
+  padding: 0;
+}
+
+.yd-doc .md-nav--secondary {
+  position: relative;
+  padding-left: var(--yd-space-5);
+  border-left: 1px solid var(--yd-line-soft);
+}
+
+.yd-doc .md-nav--secondary .md-nav__title {
+  font-size: 0.6rem;
+}
+
+.yd-doc .md-nav--secondary .md-nav__link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-left: -0.5rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.64rem;
+}
+
+.yd-doc .md-nav--secondary .md-nav .md-nav__list {
+  padding-left: 0;
+}
+
+.yd-doc .md-nav--secondary .md-nav .md-nav__link {
+  padding-left: 1.25rem;
+  font-size: 0.58rem;
+}
+
+.yd-doc .md-nav--secondary .md-nav__link--passed {
+  color: var(--yd-ink);
+}
+
+.yd-doc .md-nav--secondary .md-nav__link--active,
+.yd-doc .md-nav--secondary .md-nav__link.yd-toc-active {
+  border-left-color: var(--yd-ink);
+  background: var(--yd-paper-sunken);
+  color: var(--yd-ink);
+  font-weight: 600;
+}
+
+.yd-toc-number {
+  flex: 0 0 auto;
+  min-width: 1.4em;
+  font-size: 0.5rem;
+  text-align: right;
+  opacity: 0.7;
+}
+
+.yd-toc-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.yd-toc-progress {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 2px;
+  height: 0.88rem;
+  background: var(--yd-ink);
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+}
+
+.yd-toc-progress.is-visible {
+  opacity: 1;
+}
+
+.yd-toc-flash {
+  background: var(--yd-paper-sunken) !important;
+}
+
+.yd-toc-empty {
+  margin: 0;
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+}
+
+/* 正文排版：博客 .description 的行高与字距 */
+.yd-doc .md-typeset {
+  font-size: 0.78rem;
+  line-height: 2;
+  letter-spacing: 0.04em;
+}
+
+.yd-doc .md-typeset p {
+  letter-spacing: 0.04em;
+}
+
+/* 文末上下篇卡片 */
+.yd-doc .yd-post-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yd-space-5);
+  margin: var(--yd-space-6) 0 0;
+}
+
+.yd-doc .yd-post-nav__card {
+  flex: 1 1 0;
+  display: block;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--yd-line-soft);
+  background: var(--yd-paper-raised);
+  color: var(--yd-ink);
+  font-family: var(--yd-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+
+.yd-doc .yd-post-nav__card:hover {
+  border-color: var(--yd-ink);
+  box-shadow: 4px 4px 0 var(--yd-ink);
+}
+
+.yd-doc .yd-post-nav__card--next {
+  text-align: right;
+}
+
+.yd-doc .yd-post-nav__dir {
+  display: block;
+  color: var(--yd-muted);
+  font-size: 0.56rem;
+  font-weight: 400;
+}
+
+.yd-doc .yd-post-nav__title {
+  display: block;
+}
+
+/* 页脚：居中 mono 图纸栏 */
+.md-footer {
+  background: transparent;
+  border-top: 0;
+}
+
+.yd-footer-block {
+  max-width: var(--yd-container);
+  margin: 0 auto;
+  padding: var(--yd-space-6);
+  border-top: 1px solid var(--yd-line);
+  color: var(--yd-muted);
+  font-family: var(--yd-font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  line-height: 1.9;
+  text-align: center;
+}
+
+.yd-footer-block p {
+  margin: 0;
+}
+
+.yd-footer-block a {
+  color: var(--yd-muted);
+  text-decoration: none;
+}
+
+.yd-footer-block a:hover {
+  color: var(--yd-ink);
+}
+
+.yd-footer-block .yd-field {
+  color: var(--yd-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 1099px) {
+  .yd-doc .yd-doc-body {
+    grid-template-columns: minmax(0, 45rem);
+    justify-content: center;
+  }
+
+  .yd-doc .md-sidebar--secondary {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .md-content.yd-doc {
+    padding: 0 var(--yd-space-4) var(--yd-space-6);
+  }
+
+  .yd-doc .yd-doc-head {
+    padding: var(--yd-space-6) 0 var(--yd-space-5);
+  }
+
+  .yd-doc .yd-doc-head h1 {
+    font-size: 1.5rem;
+  }
+
+  .yd-doc .yd-spec-block {
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+  }
+
+  .yd-doc .yd-post-nav {
+    flex-direction: column;
+  }
+
+  .yd-doc .yd-post-nav__card--next {
+    text-align: left;
+  }
+}
+
+@media print {
+  .yd-doc .yd-doc-body {
+    display: block;
+  }
+
+  .yd-doc .md-sidebar--secondary {
+    display: none;
   }
 }
