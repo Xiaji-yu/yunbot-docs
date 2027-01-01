@@ -510,6 +510,32 @@ class SiteBuildTest(unittest.TestCase):
             css,
             r"@media \(max-width: 1099px\)\s*\{[^@]*\.yd-doc \.yd-doc-body",
         )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-sidebar--secondary\s*\{[^}]*"
+            r"top:\s*calc\(var\(--yd-header-height\) \+ var\(--yd-space-5\)\)"
+            r"\s*!important",
+        )
+        self.assertRegex(css, r"body\s*\{[^}]*overflow-x:\s*clip")
+        self.assertNotRegex(css, r"body\s*\{[^}]*overflow-x:\s*hidden")
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-nav--secondary \.md-nav__link--active\s*\{[^}]*"
+            r"border-left-color:\s*transparent[^}]*background:\s*transparent",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-nav--secondary \.md-nav__link--active,\s*"
+            r"\.yd-doc \.md-nav--secondary \.md-nav__link--passed\s*\{[^}]*"
+            r"color:\s*var\(--yd-muted\)",
+            "Material 的 --active/--passed 不应再加深字色，高亮只留给 .yd-toc-active",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-doc \.md-nav--secondary \.md-nav__title\s*\{[^}]*"
+            r"position:\s*static[^}]*background:\s*transparent[^}]*"
+            r"box-shadow:\s*none",
+        )
 
     def test_search_breakpoint_is_consistent_for_tablets(self):
         css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(

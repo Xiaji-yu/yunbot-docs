@@ -2684,7 +2684,8 @@ pre,
 
 body {
   position: relative;
-  overflow-x: hidden;
+  /* 用 clip 而非 hidden：hidden 会把 body 变成滚动容器，position: sticky 随之失效 */
+  overflow-x: clip;
   background-color: var(--yd-paper);
   background-image: linear-gradient(to bottom, var(--yd-paper), var(--yd-paper));
   color: var(--yd-ink);
@@ -3308,8 +3309,10 @@ body[data-md-color-scheme="slate"]::before {
 
 .yd-doc .md-sidebar--secondary {
   position: sticky;
-  top: calc(var(--yd-header-height) + var(--yd-space-5));
+  /* Material 脚本会往侧栏写内联 top（顶栏高度），需 !important 才能压过它 */
+  top: calc(var(--yd-header-height) + var(--yd-space-5)) !important;
   align-self: start;
+  order: 0;
   width: auto;
   max-width: 10rem;
   padding: 0;
@@ -3327,7 +3330,12 @@ body[data-md-color-scheme="slate"]::before {
   border-left: 1px solid var(--yd-line-soft);
 }
 
+/* Material 给目录标题加了 sticky + 背景 + 阴影来遮住滚动内容；博客版式里标题是静态的 */
 .yd-doc .md-nav--secondary .md-nav__title {
+  position: static;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
   font-size: 0.6rem;
 }
 
@@ -3349,11 +3357,17 @@ body[data-md-color-scheme="slate"]::before {
   font-size: 0.58rem;
 }
 
-/* Material 的 toc.follow 仍会打 --active / --passed；这里只改字色，高亮背景与
-   左侧指示条交给 .yd-toc-active，避免同时出现两个高亮项。 */
+/* Material 的 toc.follow 仍会打 --active / --passed；这里把字色、边框、背景与
+   字重全部还原，高亮只交给 .yd-toc-active，避免同时出现两个高亮项。 */
 .yd-doc .md-nav--secondary .md-nav__link--active,
 .yd-doc .md-nav--secondary .md-nav__link--passed {
-  color: var(--yd-ink);
+  color: var(--yd-muted);
+}
+
+.yd-doc .md-nav--secondary .md-nav__link--active {
+  border-left-color: transparent;
+  background: transparent;
+  font-weight: inherit;
 }
 
 .yd-doc .md-nav--secondary .md-nav__link.yd-toc-active {
