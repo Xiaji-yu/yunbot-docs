@@ -156,10 +156,28 @@ class SiteBuildTest(unittest.TestCase):
             self.assertIn("<svg", title_html)
             self.assertIn(f">{number}<", title_html)
         indices = re.findall(
-            r'<span class="yd-nav__index"[^>]*>(\d\d)</span>', html
+            r'<span class="yd-nav__index"[^>]*>(\d\d-\d)</span>', html
         )
         self.assertEqual(
-            indices, [f"{i:02d}" for i in range(1, 17)]
+            indices,
+            [
+                "01-1",
+                "01-2",
+                "01-3",
+                "02-1",
+                "02-2",
+                "02-3",
+                "02-4",
+                "02-5",
+                "02-6",
+                "03-1",
+                "03-2",
+                "04-1",
+                "04-2",
+                "04-3",
+                "05-1",
+                "05-2",
+            ],
         )
 
         deploy = self.read_html("deploy-nas/index.html")
@@ -440,7 +458,7 @@ class SiteBuildTest(unittest.TestCase):
         tokens = (REPO_ROOT / "theme" / "assets" / "tokens.css").read_text(
             encoding="utf-8"
         )
-        self.assertIn("--yd-sidebar-width: 272px", tokens)
+        self.assertIn("--yd-sidebar-width: 288px", tokens)
         self.assertIn("--yd-toc-width: 232px", tokens)
         css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
             encoding="utf-8"

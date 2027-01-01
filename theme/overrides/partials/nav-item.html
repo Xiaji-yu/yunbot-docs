@@ -2,7 +2,7 @@
   Two-level navigation for YunBot Docs: homepage, five groups, sixteen documents.
   Keeps Material's md-nav classes so drawer and scroll behaviour keep working.
 -#}
-{% macro render(nav_item, path, level) %}
+{% macro render(nav_item, path, level, nav_prefix="") %}
   {% if nav_item.children %}
     {% set group = namespace(icon="material/folder-outline", index="") %}
     {% for entry in config.extra.nav_groups %}
@@ -24,7 +24,7 @@
       <nav class="md-nav yd-nav__sub" data-md-level="{{ level + 1 }}" aria-label="{{ nav_item.title }}">
         <ul class="md-nav__list">
           {% for child in nav_item.children %}
-            {{ render(child, path ~ "_" ~ loop.index, level + 1) }}
+            {{ render(child, path ~ "_" ~ loop.index, level + 1, group.index ~ "-" ~ loop.index) }}
           {% endfor %}
         </ul>
       </nav>
@@ -44,8 +44,8 @@
           {% endif %}
         </span>
         <span class="md-ellipsis yd-nav__title">{{ nav_item.title }}</span>
-        {% if not is_home and nav_item.meta and nav_item.meta.doc_index %}
-          <span class="yd-nav__index" aria-hidden="true">{{ nav_item.meta.doc_index }}</span>
+        {% if not is_home and (nav_prefix or (nav_item.meta and nav_item.meta.doc_index)) %}
+          <span class="yd-nav__index" aria-hidden="true">{{ nav_prefix or nav_item.meta.doc_index }}</span>
         {% endif %}
       </a>
     </li>
