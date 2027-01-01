@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
+import math
 import os
 import posixpath
 import re
@@ -172,6 +174,15 @@ _DOC_GROUP: dict[str, str] = {
 _DOC_INDEX: dict[str, int] = {
     name: index for index, name in enumerate(_DOC_ORDER, start=1)
 }
+
+_DOC_GROUP_EN: dict[str, str] = {
+    "部署与配置": "DEPLOY",
+    "功能手册": "FEATURES",
+    "记忆与人格": "MEMORY",
+    "运维与排障": "OPS",
+    "开发参考": "DEV",
+}
+GROUP_EN: dict[str, str] = dict(_DOC_GROUP_EN)
 
 _REQUIRED_SECTIONS = ("架构总览", "快速开始", "一键部署")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(\s+\"[^\"]*\")?\)")
@@ -549,7 +560,38 @@ def _front_matter(fields: dict[str, str]) -> str:
     return "\n".join(lines) + "\n\n"
 
 
-def _doc_front_matter(name: str) -> str:
+def _doc_updated(yunbot_dir: Path, name: str) -> str:
+    """Return the source doc's last commit date, falling back to today."""
+    try:
+        proc = subprocess.run(
+            [
+                "git",
+                "log",
+                "-1",
+                "--format=%cd",
+                "--date=short",
+                "--",
+                f"docs/{name}",
+            ],
+            cwd=str(yunbot_dir),
+            text=True,
+            capture_output=True,
+        )
+    except OSError:
+        return datetime.date.today().isoformat()
+    value = proc.stdout.strip()
+    if proc.returncode == 0 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return value
+    return datetime.date.today().isoformat()
+
+
+def _read_minutes(text: str) -> int:
+    """Estimate reading time from the non-whitespace character count."""
+    chars = len(re.sub(r"\s+", "", text))
+    return max(1, math.ceil(chars / 200))
+
+
+def _doc_front_matter(name: str, updated: str, read_minutes: int) -> str:
     title, description = DOC_META[name]
     return _front_matter(
         {
@@ -559,6 +601,9 @@ def _doc_front_matter(name: str) -> str:
             "doc_group": _DOC_GROUP[name],
             "doc_index": f"{_DOC_INDEX[name]:02d}",
             "doc_total": str(len(WHITELIST_DOCS)),
+            "doc_group_en": _DOC_GROUP_EN[_DOC_GROUP[name]],
+            "doc_updated": updated,
+            "read_minutes": str(read_minutes),
         }
     )
 
@@ -859,7 +904,13 @@ def sync(yunbot_dir: Path, out_dir: Path, assets_dir: Path) -> None:
             repo_root=yunbot_dir,
         )
         (out_dir / name).write_text(
-            _doc_front_matter(name) + rewritten, encoding="utf-8"
+            _doc_front_matter(
+                name,
+                updated=_doc_updated(yunbot_dir, name),
+                read_minutes=_read_minutes(rewritten),
+            )
+            + rewritten,
+            encoding="utf-8",
         )
 
     for rel in EXAMPLE_FILES:

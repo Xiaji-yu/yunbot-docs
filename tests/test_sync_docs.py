@@ -9,11 +9,14 @@ from scripts.sync_docs import (
     DOC_ICONS,
     DOC_META,
     EXAMPLE_FILES,
+    GROUP_EN,
     GROUP_ICONS,
     NAV_GROUPS,
     REPO_URL,
     WHITELIST_DOCS,
     SyncError,
+    _doc_updated,
+    _read_minutes,
     build_homepage,
     github_slug,
     resolve_yunbot_dir,
@@ -256,7 +259,26 @@ class SyncDocsTest(unittest.TestCase):
             self.assertEqual(meta["doc_group"], group)
             self.assertEqual(meta["doc_index"], f"{position:02d}")
             self.assertEqual(meta["doc_total"], "16")
+            self.assertEqual(meta["doc_group_en"], GROUP_EN[group])
+            self.assertRegex(meta["doc_updated"], r"^\d{4}-\d{2}-\d{2}$")
+            self.assertGreaterEqual(int(meta["read_minutes"]), 1)
             self.assertTrue(body.startswith("# "), name)
+
+    def test_read_minutes_counts_non_whitespace_chars(self):
+        self.assertEqual(_read_minutes("字" * 200), 1)
+        self.assertEqual(_read_minutes("字" * 201), 2)
+        self.assertEqual(_read_minutes("   \n\t"), 1)
+
+    def test_doc_updated_falls_back_to_today_without_git(self):
+        value = _doc_updated(self.repo, "operations.md")
+        self.assertRegex(value, r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_group_en_covers_every_nav_group(self):
+        self.assertEqual(
+            set(GROUP_EN), {group for group, _ in NAV_GROUPS}
+        )
+        for value in GROUP_EN.values():
+            self.assertRegex(value, r"^[A-Z]+$")
 
     def test_homepage_has_hero_capabilities_trays_and_buttons(self):
         homepage = build_homepage(README, self.repo)
