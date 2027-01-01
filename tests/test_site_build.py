@@ -436,6 +436,29 @@ class SiteBuildTest(unittest.TestCase):
         )
         self.assertIn(".yd-mobile-toc", css)
 
+    def test_layout_breathing_room_tokens(self):
+        tokens = (REPO_ROOT / "theme" / "assets" / "tokens.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("--yd-sidebar-width: 272px", tokens)
+        self.assertIn("--yd-toc-width: 232px", tokens)
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("9. 留白与可读性调整", css)
+        self.assertRegex(
+            css,
+            r"\.md-content__inner\s*\{[^}]*padding:\s*var\(--yd-space-7\) var\(--yd-space-7\) var\(--yd-space-8\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.md-typeset p\s*\{[^}]*margin:\s*0 0 var\(--yd-space-5\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.yd-hero\s*\{[^}]*padding:\s*var\(--yd-space-7\);",
+        )
+
     def test_stylesheet_urls_and_search_index_stay_under_subpath(self):
         for name in ("tokens.css", "custom.css"):
             css_path = self.site / "assets" / name
