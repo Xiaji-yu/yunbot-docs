@@ -414,8 +414,23 @@ class SiteBuildTest(unittest.TestCase):
         self.assertIn(".md-code__button", css)
         self.assertIn("--md-code-bg-color--light", css)
         self.assertIn("width: 28px", css)
-        self.assertNotIn(".md-typeset__table", css)
+        self.assertIn(".md-typeset__table", css)
         self.assertNotIn(".md-clipboard", css)
+
+    def test_table_wrapper_scroll_and_reduced_font_sizes(self):
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("10. 表格可读性与字号微调", css)
+        self.assertRegex(
+            css,
+            r"\.md-typeset__table\s*\{[^}]*overflow-x:\s*auto;",
+        )
+        self.assertIn("font-size: 0.78rem;", css)
+        self.assertIn("font-size: 0.76rem;", css)
+        self.assertIn("font-size: 0.72rem;", css)
+        self.assertIn("font-size: 0.68rem;", css)
+        self.assertIn("min-width: 560px;", css)
 
     def test_mobile_drawer_controls_align_with_nav_rows(self):
         css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
