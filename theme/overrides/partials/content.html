@@ -1,22 +1,26 @@
 {% include "partials/tags.html" %}
-{% include "partials/actions.html" %}
 {% if page.is_homepage %}
 <div class="yd-home">
 {{ page.content }}
 </div>
 {% else %}
-{% if page.meta and page.meta.doc_index %}
-<div class="yd-doc-header">
-  <p class="yd-doc-header__eyebrow">
-    <span class="yd-doc-header__index">DOC {{ page.meta.doc_index }} / {{ page.meta.doc_total }}</span>
-    {% if page.meta.doc_group %}<span class="yd-doc-header__group">{{ page.meta.doc_group }}</span>{% endif %}
-  </p>
-</div>
+{{ yd_body | default(page.content) | safe }}
+{% if (page.previous_page and not page.previous_page.is_homepage) or page.next_page %}
+<nav class="yd-post-nav" aria-label="上下篇">
+  {% if page.previous_page and not page.previous_page.is_homepage %}
+  <a class="yd-post-nav__card yd-post-nav__card--prev" href="{{ page.previous_page.url | url }}" rel="prev">
+    <span class="yd-post-nav__dir">← 上一篇 · OLDER</span>
+    <span class="yd-post-nav__title">{{ page.previous_page.title }}</span>
+  </a>
+  {% endif %}
+  {% if page.next_page %}
+  <a class="yd-post-nav__card yd-post-nav__card--next" href="{{ page.next_page.url | url }}" rel="next">
+    <span class="yd-post-nav__dir">下一篇 · NEWER →</span>
+    <span class="yd-post-nav__title">{{ page.next_page.title }}</span>
+  </a>
+  {% endif %}
+</nav>
 {% endif %}
-{% if "\u003ch1" not in page.content %}
-  <h1>{{ page.title | d(config.site_name, true)}}</h1>
-{% endif %}
-{{ page.content }}
 {% endif %}
 {% include "partials/source-file.html" %}
 {% include "partials/feedback.html" %}

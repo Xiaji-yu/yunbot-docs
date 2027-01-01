@@ -228,28 +228,48 @@ class SiteBuildTest(unittest.TestCase):
             self.assertIn("GitHub", link)
         self.assertIn("md-source__repository", links[0])
 
-    def test_home_wrapper_doc_header_and_toc_meta(self):
+    def test_doc_head_spec_and_left_toc_layout(self):
+        from scripts.sync_docs import DOC_META
+
         home = self.read_html("index.html")
         self.assertEqual(home.count('class="yd-home"'), 1)
-        self.assertNotIn("yd-doc-header", home)
-        toc_sidebar = re.search(
-            r'<div class="md-sidebar md-sidebar--secondary"[^>]*>', home
-        )
-        if toc_sidebar:
-            self.assertIn("hidden", toc_sidebar.group(0))
+        self.assertNotIn("yd-doc-head", home)
+        self.assertNotIn("md-sidebar--secondary", home)
 
         deploy = self.read_html("deploy-nas/index.html")
-        self.assertIn("yd-doc-header", deploy)
-        self.assertIn("DOC 01 / 16", deploy)
-        self.assertIn("部署与配置", deploy)
-        feishu = self.read_html("feishu/index.html")
-        self.assertIn("DOC 03 / 16", feishu)
+        self.assertIn('class="md-content yd-doc"', deploy)
+        self.assertLess(deploy.index("yd-doc-head"), deploy.index("yd-doc-body"))
+        self.assertLess(
+            deploy.index("md-sidebar--secondary"),
+            deploy.index("md-content__inner"),
+        )
+        self.assertEqual(deploy.count("<h1"), 1)
+        title = re.search(
+            r'<div class="yd-title-block">(.*?)</div>', deploy, re.DOTALL
+        )
+        self.assertIsNotNone(title)
+        self.assertIn(DOC_META["deploy-nas.md"][0], title.group(1))
+        spec = "\n".join(
+            re.findall(r'<p class="yd-spec-block">(.*?)</p>', deploy, re.DOTALL)
+        )
+        self.assertEqual(deploy.count('class="yd-spec-block"'), 2)
+        self.assertIn("DOC 01 / 16", spec)
+        self.assertIn("部署与配置", spec)
+        self.assertIn("DEPLOY", spec)
+        self.assertIn("阅读时间", spec)
+        self.assertIn("更新", spec)
+        self.assertRegex(spec, r"\d{4}-\d{2}-\d{2}")
+        self.assertNotIn("yd-doc-header", deploy)
 
         for index, name in enumerate(DOC_ICONS, 1):
             slug = name.removesuffix(".md")
             page = self.read_html(f"{slug}/index.html")
-            self.assertIn(
-                f"DOC {index:02d} / 16", page, f"{slug} 文档眉标编号"
+            self.assertIn(f"DOC {index:02d} / 16", page, f"{slug} 规格行编号")
+            self.assertEqual(page.count("<h1"), 1, f"{slug} 只能有一个 h1")
+            self.assertIn("md-sidebar--secondary", page, f"{slug} 应有左目录侧栏")
+            self.assertTrue(
+                'data-md-component="toc"' in page or "yd-toc-empty" in page,
+                f"{slug} 目录应为列表或空态",
             )
 
         hero = re.search(
@@ -576,14 +596,25 @@ class SiteBuildTest(unittest.TestCase):
         ):
             self.assertIn(f"{name}/", bare)
 
-    def test_footer_navigation_and_toc_title(self):
+    def test_footer_block_and_post_nav(self):
         operations = self.read_html("operations/index.html")
-        self.assertIn("本页目录", operations)
-        self.assertIn('class="md-footer__inner', operations)
-        self.assertIn("md-footer__link--prev", operations)
-        self.assertIn("md-footer__link--next", operations)
+        self.assertIn("yd-footer-block", operations)
         self.assertIn("内容源", operations)
+        self.assertIn("yd-post-nav__card--prev", operations)
+        self.assertIn("yd-post-nav__card--next", operations)
+        self.assertIn('rel="prev"', operations)
+        self.assertIn('rel="next"', operations)
+        self.assertNotIn("md-footer__inner", operations)
+        self.assertNotIn("md-footer__link", operations)
         self.assertNotIn("Made with", operations)
+        self.assertIn("目录", operations)
+
+        first = self.read_html("deploy-nas/index.html")
+        self.assertNotIn("yd-post-nav__card--prev", first)
+        self.assertIn("yd-post-nav__card--next", first)
+        last = self.read_html("GENERAL-GUIDELINES/index.html")
+        self.assertIn("yd-post-nav__card--prev", last)
+        self.assertNotIn("yd-post-nav__card--next", last)
 
     def test_docs_nav_and_exclusions(self):
         names = [

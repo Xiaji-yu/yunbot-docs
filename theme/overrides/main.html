@@ -1,0 +1,60 @@
+{#-
+  Custom main template.
+
+  Article pages get the blog layout: a full-width head (title block, hairline
+  and spec line) above a body that puts the page TOC to the left of the
+  article. Everything else (homepage, 404) keeps the stock Material structure.
+-#}
+{% extends "base.html" %}
+
+{% block site_nav %}
+  {% if nav %}
+    {% if page.meta and page.meta.hide %}
+      {% set hidden = "hidden" if "navigation" in page.meta.hide %}
+    {% endif %}
+    <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" {{ hidden }}>
+      <div class="md-sidebar__scrollwrap">
+        <div class="md-sidebar__inner">
+          {% include "partials/nav.html" %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block container %}
+  {% set is_doc = page and page.content is defined and not page.is_homepage %}
+  {% if is_doc %}
+    {#- Lift the first h1 out of the article so the head can span the whole
+        column, and hand the rest to partials/content.html. -#}
+    {% set h1_start = page.content.find('<h1') %}
+    {% set h1_end = page.content.find('</h1>', h1_start) if h1_start != -1 else -1 %}
+    {% set yd_h1 = page.content[h1_start:h1_end + 5] if h1_start != -1 else '' %}
+    {% set yd_body = (page.content[:h1_start] ~ page.content[h1_end + 5:]) if h1_start != -1 else page.content %}
+    {% set hide_toc = page.meta and page.meta.hide and ("toc" in page.meta.hide) %}
+    <div class="md-content yd-doc" data-md-component="content">
+      {% include "partials/yd-doc-head.html" %}
+      <div class="yd-doc-body">
+        <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" {{ "hidden" if hide_toc else "" }}>
+          <div class="md-sidebar__scrollwrap">
+            <div class="md-sidebar__inner">
+              {% include "partials/toc.html" %}
+            </div>
+          </div>
+        </div>
+        <article class="md-content__inner md-typeset">
+          {#- Included directly (not through {% block content %}) so the
+              yd_body / yd_h1 variables set above stay in scope. -#}
+          {% include "partials/content.html" %}
+        </article>
+      </div>
+    </div>
+  {% else %}
+    <div class="md-content" data-md-component="content">
+      {% if "navigation.path" in features %}{% include "partials/path.html" %}{% endif %}
+      <article class="md-content__inner md-typeset">
+        {% block content %}{% include "partials/content.html" %}{% endblock %}
+      </article>
+    </div>
+  {% endif %}
+{% endblock %}

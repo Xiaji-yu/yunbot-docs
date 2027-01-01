@@ -1,0 +1,17 @@
+{#-
+  Blog style footer: a centered mono block with the doc links and build info.
+-#}
+<footer class="md-footer">
+  <div class="yd-footer-block">
+    <p class="yd-footer-block__links">
+      <a href="{{ nav.homepage.url | url }}">首页 · INDEX</a>
+      {% if config.repo_url %}
+        <a href="{{ config.repo_url }}">仓库 · REPO</a>
+      {% endif %}
+    </p>
+    <p class="yd-footer-block__meta">
+      <span class="yd-field">内容源</span> Xiaji-yu/YunBot
+      · <span class="yd-field">构建</span> MkDocs Material
+    </p>
+  </div>
+</footer>

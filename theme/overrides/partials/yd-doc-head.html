@@ -1,0 +1,34 @@
+{#-
+  Article head: centered title block, full-width hairline and the mono spec
+  line, mirroring the blog post header.
+-#}
+<header class="yd-doc-head">
+  <div class="yd-title-block">
+    {% if yd_h1 %}
+      {{ yd_h1 | safe }}
+    {% else %}
+      <h1>{{ page.title | d(config.site_name, true) }}</h1>
+    {% endif %}
+  </div>
+  <hr class="yd-divider">
+  {% if page.meta.doc_index %}
+    <p class="yd-spec-block">
+      <span class="yd-spec-label">图号</span> <strong>DOC {{ page.meta.doc_index }} / {{ page.meta.doc_total }}</strong>
+      {% if page.meta.doc_group %}
+        · <span class="yd-spec-label">分类</span> <strong>{{ page.meta.doc_group }}{% if page.meta.doc_group_en %} · {{ page.meta.doc_group_en }}{% endif %}</strong>
+      {% endif %}
+    </p>
+  {% endif %}
+  {% if page.meta.doc_updated or page.meta.read_minutes %}
+    <p class="yd-spec-block">
+      {% if page.meta.doc_updated %}
+        <span class="yd-spec-label">更新</span> <strong>{{ page.meta.doc_updated }}</strong>
+      {% endif %}
+      {% if page.meta.doc_updated and page.meta.read_minutes %} · {% endif %}
+      {% if page.meta.read_minutes %}
+        <span class="yd-spec-label">阅读时间</span> <strong>{{ page.meta.read_minutes }} min</strong>
+      {% endif %}
+    </p>
+  {% endif %}
+  {% include "partials/actions.html" %}
+</header>
