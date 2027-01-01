@@ -3349,11 +3349,13 @@ body[data-md-color-scheme="slate"]::before {
   font-size: 0.58rem;
 }
 
+/* Material 的 toc.follow 仍会打 --active / --passed；这里只改字色，高亮背景与
+   左侧指示条交给 .yd-toc-active，避免同时出现两个高亮项。 */
+.yd-doc .md-nav--secondary .md-nav__link--active,
 .yd-doc .md-nav--secondary .md-nav__link--passed {
   color: var(--yd-ink);
 }
 
-.yd-doc .md-nav--secondary .md-nav__link--active,
 .yd-doc .md-nav--secondary .md-nav__link.yd-toc-active {
   border-left-color: var(--yd-ink);
   background: var(--yd-paper-sunken);

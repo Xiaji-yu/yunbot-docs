@@ -137,6 +137,23 @@ class SiteBuildTest(unittest.TestCase):
         ):
             self.assertIn(token, js)
 
+    def test_doc_toc_script_numbers_links_and_tracks_progress(self):
+        js = (self.site / "assets" / "custom.js").read_text(encoding="utf-8")
+        for token in (
+            ".yd-doc .md-nav--secondary",
+            "yd-toc-number",
+            "yd-toc-label",
+            "yd-toc-progress",
+            "yd-toc-active",
+            "yd-toc-flash",
+            "is-visible",
+            "translateY",
+            "requestAnimationFrame",
+        ):
+            self.assertIn(token, js)
+        for forbidden in ("http://", "https://", "mermaid"):
+            self.assertNotIn(forbidden, js)
+
     def test_sidebar_groups_icons_and_active_state(self):
         html = self.read_html("index.html")
         groups = re.findall(
