@@ -48,7 +48,7 @@
   - `_doc_front_matter(name: str, updated: str, read_minutes: int) -> str`（在原有 6 个字段后追加 `doc_group_en`、`doc_updated`、`read_minutes`，值均为 JSON 字符串）
   - front matter 新键：`doc_group_en`、`doc_updated`（`YYYY-MM-DD`）、`read_minutes`（数字字符串，≥1）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/test_sync_docs.py` 的 `test_sync_writes_doc_front_matter_and_homepage_toc_meta` 中追加：
 
@@ -75,21 +75,21 @@
         self.assertRegex(value, r"^\d{4}-\d{2}-\d{2}$")
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `.venv/bin/python -m pytest tests/test_sync_docs.py -q`
 Expected: FAIL（`ImportError: cannot import name 'GROUP_EN'` 或 `AttributeError`）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 在 `scripts/sync_docs.py` 中：`import datetime`、`import math`；新增模块级 `GROUP_EN = _DOC_GROUP_EN`（`_DOC_GROUP_EN` 为 `dict[str, str]`，键与 `NAV_GROUPS` 的组名一致，`GROUP_EN` 是它的公开别名）；实现 `_doc_updated` 与 `_read_minutes`；`_doc_front_matter` 增加 `updated` / `read_minutes` 两个参数并写入三个新字段；`sync()` 里对每篇文档用 `rewritten` 文本调用 `_read_minutes`、用 `yunbot_dir` 调用 `_doc_updated` 后再写 front matter。`_doc_updated` 用 `subprocess.run(["git", "log", "-1", "--format=%cd", "--date=short", "--", f"docs/{name}"], cwd=yunbot_dir, text=True, capture_output=True)`，仅在 `returncode == 0` 且输出为 10 字符日期时采用，否则回退今天。
 
-- [ ] **Step 4: 运行确认通过**
+- [x] **Step 4: 运行确认通过**
 
 Run: `.venv/bin/python -m pytest tests/test_sync_docs.py -q`
 Expected: PASS
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add scripts/sync_docs.py tests/test_sync_docs.py
@@ -117,7 +117,7 @@ git commit -m "feat(sync): 注入规格行元数据 doc_group_en/doc_updated/rea
   - `toc.html` 标题文案「目录」；无章节时输出 `<p class="yd-toc-empty">暂无章节 · NO SECTIONS</p>`。
   - `footer.html` 输出 `<footer class="md-footer"><div class="yd-footer-block">`，含首页链接（`nav.homepage.url | url`）、仓库链接（`config.repo_url`）、`<span class="yd-field">内容源</span> Xiaji-yu/YunBot`、`<span class="yd-field">构建</span> MkDocs Material`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 改写 `tests/test_site_build.py`：
 
@@ -169,12 +169,12 @@ git commit -m "feat(sync): 注入规格行元数据 doc_group_en/doc_updated/rea
 
 同时把 `test_custom_css_layout_and_components_contract` 选择器列表里的 `.yd-doc-header` 替换为 `.yd-doc-head`、`.yd-doc-body`、`.yd-spec-block`、`.yd-post-nav`、`.yd-footer-block`（Task 3 会补 `.yd-toc-number` / `.yd-toc-progress`）。
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py -q`
 Expected: FAIL（`yd-doc-head` / `yd-footer-block` 等不存在）
 
-- [ ] **Step 3: 实现模板**
+- [x] **Step 3: 实现模板**
 
 1. `theme/overrides/main.html`：`{% extends "base.html" %}`；`site_nav` 块只输出 `.md-sidebar--primary`（结构与 `base.html` 一致，含 `.md-sidebar__scrollwrap > .md-sidebar__inner` 与 `partials/nav.html`）；`container` 块按 Interfaces 描述输出两个分支，`content` 块只定义一次、另一处用 `{{ self.content() }}`；文章页守卫 `{% set is_doc = page and page.content is defined and not page.is_homepage %}`；标题提取用 `page.content.find('<h1')` / `find('</h1>', start)` 切片。
 2. `theme/overrides/partials/yd-doc-head.html`：`{% if yd_h1 %}{{ yd_h1 | safe }}{% else %}<h1>{{ page.title | d(config.site_name, true) }}</h1>{% endif %}` 包在 `.yd-title-block`；其后 `<hr class="yd-divider">`、两个 `.yd-spec-block`（规格行文案见 Global Constraints）、`{% include "partials/actions.html" %}`。
@@ -183,12 +183,12 @@ Expected: FAIL（`yd-doc-head` / `yd-footer-block` 等不存在）
 5. `theme/overrides/partials/footer.html`：按 Interfaces 输出 `.yd-footer-block`。
 6. `mkdocs.yml`：features 删除 `- navigation.footer`。
 
-- [ ] **Step 4: 运行确认通过**
+- [x] **Step 4: 运行确认通过**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py -q`
 Expected: PASS（若 `test_footer_navigation_and_toc_title` 旧断言仍在，先按 Step 1 一并改写）
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add theme/overrides mkdocs.yml tests/test_site_build.py
@@ -207,7 +207,7 @@ git commit -m "feat(theme): 文章页改为标题区 + 左目录 + 文末上下�
 - Consumes: Task 2 的 DOM 类名（`.yd-doc`、`.yd-doc-head`、`.yd-title-block`、`.yd-divider`、`.yd-spec-block`、`.yd-spec-label`、`.yd-doc-body`、`.yd-post-nav*`、`.yd-footer-block`、`.yd-field`、`.yd-toc-empty`）。
 - Produces: 第 12 章「文章页照搬博客版式（方案 B）」，全部选择器以 `.yd-doc` 作用域限定（页脚除外），以及 Task 4 依赖的类：`.yd-toc-number`、`.yd-toc-label`、`.yd-toc-progress`（`.is-visible`）、`.yd-toc-active`、`.yd-toc-flash`。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/test_site_build.py` 的 `test_custom_css_layout_and_components_contract` 选择器列表追加 `.yd-toc-number`、`.yd-toc-progress`、`.yd-toc-label`、`.yd-toc-flash`、`.yd-toc-active`、`.yd-toc-empty`；新增：
 
@@ -230,12 +230,12 @@ git commit -m "feat(theme): 文章页改为标题区 + 左目录 + 文末上下�
         self.assertNotIn("@media (min-width: 1100px)", css)
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py -q`
 Expected: FAIL（第 12 章不存在）
 
-- [ ] **Step 3: 实现 CSS**
+- [x] **Step 3: 实现 CSS**
 
 1. 删除旧眉标死规则：`theme/assets/custom.css` 中 `.yd-doc-header` / `.yd-doc-header__eyebrow` / `.yd-doc-header__index` / `.yd-doc-header__group` 的四处规则（约第 122、1014–1045、1792–1799、2958–2975 行），保留同组其它选择器。
 2. 文件末尾追加第 12 章，数值按 Global Constraints 换算：
@@ -255,12 +255,12 @@ Expected: FAIL（第 12 章不存在）
    - `@media (max-width: 1099px) { .yd-doc .yd-doc-body { grid-template-columns: minmax(0, 45rem); justify-content: center; } .yd-doc .md-sidebar--secondary { display: none; } }`
    - `@media (max-width: 767px) { .yd-doc .yd-doc-head { padding: var(--yd-space-6) 0 var(--yd-space-5); } .yd-doc .yd-doc-head h1 { font-size: 1.5rem; } .yd-doc .yd-post-nav { flex-direction: column; } .yd-doc .yd-post-nav__card--next { text-align: left; } }`
 
-- [ ] **Step 4: 运行确认通过**
+- [x] **Step 4: 运行确认通过**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py -q`
 Expected: PASS
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add theme/assets/custom.css tests/test_site_build.py
@@ -279,7 +279,7 @@ git commit -m "style: 追加第 12 章文章页博客版式并移除旧眉标样
 - Consumes: Task 2 的 `nav.md-nav--secondary` 与 `ul.md-nav__list[data-md-component="toc"]`、`article.md-content__inner` 内的 `h2` / `h3`（带 `id`）；Task 3 的类名。
 - Produces: `enhanceDocToc()`（在 `DOMContentLoaded` 与已加载时调用）：为每个目录链接插入 `<span class="yd-toc-number">NN</span>`（h2/h3 扁平连续编号，从 `01` 起）并给原有文本节点包一层 `<span class="yd-toc-label">`；追加 `<div class="yd-toc-progress">`；滚动时用 `requestAnimationFrame` 找到最后一个 `getBoundingClientRect().top <= headerHeight + 24` 的标题，给对应链接加 `.yd-toc-active` 并把指示条 `transform: translateY(<link.offsetTop>px)` + `.is-visible`；点击目录链接给链接加 `.yd-toc-flash` 并在 1200ms 后移除；无标题或无目录时不创建指示条。不得出现 `mermaid` 字样。
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `tests/test_site_build.py` 的 `test_theme_config_tokens_and_local_fonts` 中，把 JS 断言扩展为：
 
@@ -303,21 +303,21 @@ git commit -m "style: 追加第 12 章文章页博客版式并移除旧眉标样
             self.assertNotIn(forbidden, js)
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py::SiteBuildTest::test_theme_config_tokens_and_local_fonts -q`
 Expected: FAIL（`yd-toc-number` 等不存在）
 
-- [ ] **Step 3: 实现 JS**
+- [x] **Step 3: 实现 JS**
 
 在 `theme/assets/custom.js` 的 IIFE 内新增 `enhanceDocToc` 函数并在 `DOMContentLoaded` / 已加载分支与 `enhanceSearchTriggers` 一起调用；`headerHeight` 取 `document.querySelector(".md-header")` 的 `getBoundingClientRect().height`（缺失时用 56）；滚动监听用 `{ passive: true }`；对 `h2`/`h3` 的 `id` 与目录链接 `href="#id"` 建立映射（`decodeURIComponent` 后比较）。
 
-- [ ] **Step 4: 运行确认通过**
+- [x] **Step 4: 运行确认通过**
 
 Run: `.venv/bin/python -m pytest tests/test_site_build.py -q`
 Expected: PASS
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add theme/assets/custom.js tests/test_site_build.py
@@ -335,12 +335,12 @@ git commit -m "feat(theme): 目录扁平编号与滑动指示条"
 - Consumes: Task 1–4 的全部产物。
 - Produces: 验证结论与截图（`~/yd-shots/yd-doc-1440.png`、`yd-doc-1280.png`、`yd-doc-390.png`）。
 
-- [ ] **Step 1: 严格构建 + 全量测试**
+- [x] **Step 1: 严格构建 + 全量测试**
 
 Run: `.venv/bin/python -m mkdocs build --strict && .venv/bin/python -m pytest -q`
 Expected: 构建无 warning 退出 0；测试全绿（`test_deploy_script.py` 不受本次改动影响）。
 
-- [ ] **Step 2: 三档截图**
+- [x] **Step 2: 三档截图**
 
 Run（本地静态服务已在 `site/` 上跑 4198；若未启动先 `cd site && python3 -m http.server 4198 --bind 127.0.0.1 &`）：
 
@@ -352,10 +352,10 @@ node ~/yd-shots/shot.mjs http://127.0.0.1:4198/operations/ ~/yd-shots/yd-doc-390
 
 Expected: 1440 档 = 左导航 + 左目录（编号、细线轨道）+ 居中标题 + 规格行 + 正文；1280 档同上且正文不溢出；390 档单列、无左目录、上下篇纵向堆叠。截图必须写到 `~/yd-shots/`（写 `/tmp/opencode` 会 Permission denied）。
 
-- [ ] **Step 3: 滚动验证目录高亮**
+- [x] **Step 3: 滚动验证目录高亮**
 
 用截图脚本的 `waitExpr` 滚动到正文中部后截图，确认当前章节链接带 `.yd-toc-active` 且指示条位于该链接左侧；若 Material `toc.follow` 与自建高亮冲突（两者同时加粗），以自建 `.yd-toc-active` 为准并确认无样式抖动。
 
-- [ ] **Step 4: 汇报**
+- [x] **Step 4: 汇报**
 
 向用户汇报：改动清单、测试结果、三档截图路径，以及 Global Constraints 中的偏差（正文保持 0.78rem、规格行不含比例与浏览、上下篇移到文末、页脚只留信息块、英文分组名只在同步脚本维护）。
