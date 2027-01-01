@@ -1,4 +1,12 @@
-/* YunBot Docs · 工程图纸设计令牌 */
+/* YunBot Docs · 博客纸面设计令牌 */
+@font-face {
+  font-family: "屏显臻宋";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/pingxian-song.woff2") format("woff2");
+}
+
 @font-face {
   font-family: "JetBrains Mono";
   font-style: normal;
@@ -16,30 +24,31 @@
 }
 
 :root {
-  --yd-paper: #f4f2eb;
-  --yd-paper-raised: #fbfaf5;
-  --yd-paper-sunken: #ebe9e1;
-  --yd-ink: #18201d;
-  --yd-ink-soft: #3d4742;
-  --yd-muted: #626b65;
-  --yd-line: #9fa69f;
-  --yd-line-soft: #d1d3ca;
-  --yd-accent: #275d4d;
-  --yd-accent-soft: #dce8e1;
-  --yd-focus: #1e64d6;
+  --yd-paper: #f5f4f1;
+  --yd-paper-raised: #ffffff;
+  --yd-paper-sunken: #efeeea;
+  --yd-ink: #111111;
+  --yd-ink-soft: #3a3a3a;
+  --yd-muted: #6f6c66;
+  --yd-line: #111111;
+  --yd-line-soft: #cbc9c3;
+  --yd-accent: #111111;
+  --yd-accent-soft: #efeeea;
+  --yd-focus: #111111;
   --yd-warning: #866315;
   --yd-warning-soft: #f3e9cb;
   --yd-success: #2f6a45;
   --yd-success-soft: #dfece2;
-  --yd-danger: #a33a2b;
+  --yd-danger: #9c3222;
   --yd-danger-soft: #f4dfda;
   --yd-info: #315f7a;
   --yd-info-soft: #deebf1;
 
-  --yd-font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
-  --yd-font-mono: "JetBrains Mono", "PingFang SC", "Noto Sans CJK SC",
-    ui-monospace, SFMono-Regular, Menlo, monospace;
+  --yd-font-sans: "屏显臻宋", "Inter", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB",
+    sans-serif;
+  --yd-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas,
+    "Liberation Mono", Menlo, monospace;
 
   --yd-space-1: 4px;
   --yd-space-2: 8px;
@@ -67,22 +76,22 @@
 }
 
 [data-md-color-scheme="slate"] {
-  --yd-paper: #0b1f1a;
-  --yd-paper-raised: #122d26;
-  --yd-paper-sunken: #081713;
-  --yd-ink: #e9e5d8;
-  --yd-ink-soft: #c3c9bd;
-  --yd-muted: #8c9b92;
-  --yd-line: #48685c;
-  --yd-line-soft: #1e3a32;
-  --yd-accent: #8cc7b5;
-  --yd-accent-soft: #163a31;
-  --yd-focus: #7ab7ff;
+  --yd-paper: #121211;
+  --yd-paper-raised: #1a1a19;
+  --yd-paper-sunken: #0c0c0b;
+  --yd-ink: #f2f0ea;
+  --yd-ink-soft: #c9c5bb;
+  --yd-muted: #949086;
+  --yd-line: #f2f0ea;
+  --yd-line-soft: #3a3934;
+  --yd-accent: #f2f0ea;
+  --yd-accent-soft: #2a2925;
+  --yd-focus: #f2f0ea;
   --yd-warning: #d6b45c;
   --yd-warning-soft: #3b321c;
   --yd-success: #7cc09a;
   --yd-success-soft: #183a2a;
-  --yd-danger: #e18b7d;
+  --yd-danger: #d98b7b;
   --yd-danger-soft: #43201b;
   --yd-info: #7fb5d1;
   --yd-info-soft: #17303b;

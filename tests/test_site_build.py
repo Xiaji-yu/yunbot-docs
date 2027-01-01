@@ -322,19 +322,22 @@ class SiteBuildTest(unittest.TestCase):
         light_block = light.group(1)
         dark_block = dark.group(1)
         for name, value in {
-            "--yd-paper": "#f4f2eb",
-            "--yd-paper-raised": "#fbfaf5",
-            "--yd-ink": "#18201d",
-            "--yd-accent": "#275d4d",
-            "--yd-line-soft": "#d1d3ca",
+            "--yd-paper": "#f5f4f1",
+            "--yd-paper-raised": "#ffffff",
+            "--yd-paper-sunken": "#efeeea",
+            "--yd-ink": "#111111",
+            "--yd-ink-soft": "#3a3a3a",
+            "--yd-muted": "#6f6c66",
+            "--yd-accent": "#111111",
+            "--yd-line-soft": "#cbc9c3",
         }.items():
             self.assertIn(f"{name}: {value}", light_block)
         for name, value in {
-            "--yd-paper": "#0b1f1a",
-            "--yd-paper-raised": "#122d26",
-            "--yd-ink": "#e9e5d8",
-            "--yd-accent": "#8cc7b5",
-            "--yd-line-soft": "#1e3a32",
+            "--yd-paper": "#121211",
+            "--yd-paper-raised": "#1a1a19",
+            "--yd-ink": "#f2f0ea",
+            "--yd-accent": "#f2f0ea",
+            "--yd-line-soft": "#3a3934",
         }.items():
             self.assertIn(f"{name}: {value}", dark_block)
         for step, value in enumerate((4, 8, 12, 16, 24, 32, 48, 64), 1):
@@ -343,6 +346,33 @@ class SiteBuildTest(unittest.TestCase):
         self.assertIn("--yd-radius-lg: 12px", light_block)
         self.assertIn("--yd-motion-fast: 160ms", light_block)
         self.assertIn("--yd-motion-normal: 240ms", light_block)
+
+    def test_blog_paper_typography_tokens_and_font(self):
+        tokens = (REPO_ROOT / "theme" / "assets" / "tokens.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('font-family: "屏显臻宋";', tokens)
+        self.assertIn('url("fonts/pingxian-song.woff2")', tokens)
+        self.assertIn('"屏显臻宋", "Inter"', tokens)
+        font = REPO_ROOT / "theme" / "assets" / "fonts" / "pingxian-song.woff2"
+        self.assertTrue(font.is_file())
+        self.assertGreater(font.stat().st_size, 500 * 1024)
+        self.assertTrue(
+            (self.site / "assets" / "fonts" / "pingxian-song.woff2").is_file()
+        )
+        css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(
+            encoding="utf-8"
+        )
+        for marker in (
+            "11. 博客纸面排版",
+            "body::before",
+            "radial-gradient(rgba(17, 17, 17, 0.09) 0.8px, transparent 0.9px)",
+            "background-size: 24px 24px",
+            "box-shadow: 4px 4px 0 var(--yd-ink)",
+            "letter-spacing: 0.03em",
+            "text-align: center",
+        ):
+            self.assertIn(marker, css)
 
     def test_custom_css_layout_and_components_contract(self):
         css = (REPO_ROOT / "theme" / "assets" / "custom.css").read_text(

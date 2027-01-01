@@ -45,10 +45,10 @@ YUNBOT_DIR=../yunbot .venv/bin/mkdocs build --strict
 
 ## 视觉与排版
 
-站点采用 YunBot 的「工程图纸 · 墨绿纸色」视觉系统：纸色顶栏、常驻分组侧栏、三栏文章页、首页 Hero/能力卡/文档托盘，灰阶层次配单一墨绿强调色。视觉 token 集中在 `theme/assets/tokens.css`，布局与组件样式在 `theme/assets/custom.css`；模板覆盖位于 `theme/overrides/partials/`（`logo.html`、`source.html`、`nav-item.html`、`content.html`、`actions.html`、`toc.html`）。`source.html` 是纯静态仓库链接，不会请求 `api.github.com`；页面不加载任何外部字体、脚本或样式。
+站点采用参考夏祭博客的「博客纸面」视觉系统：暖纸色点阵底、纯墨文字、居中文章标题、白底黑框卡片、直角代码块与表格。视觉 token 集中在 `theme/assets/tokens.css`，布局与组件样式在 `theme/assets/custom.css`；模板覆盖位于 `theme/overrides/partials/`（`logo.html`、`source.html`、`nav-item.html`、`nav.html`、`content.html`、`actions.html`、`toc.html`）。`source.html` 是纯静态仓库链接，不会请求 `api.github.com`；页面不加载任何外部字体、脚本或样式。
 
-- 字体：正文使用系统无衬线字体；代码、编号与数字使用自托管的 JetBrains Mono（`theme/assets/fonts/`，400/700 woff2，许可文件 `OFL-JetBrainsMono.txt`）。
-- 检查明暗主题与响应式：执行 `YUNBOT_DIR=../yunbot .venv/bin/mkdocs serve -a 127.0.0.1:8000`，在浏览器分别查看 1440px（三栏）、900px（隐藏右侧目录）、390px（抽屉单列）以及浅色/暗色切换；首页、`deploy-nas/`、`operations/` 与 `memory-and-persona/`（Mermaid）应无横向滚动、无控制台报错。
+- 字体：正文与标题使用自托管的屏显臻宋（`theme/assets/fonts/pingxian-song.woff2`，来源 `yunbot/web/src/assets/fonts/`）；代码、编号与数字使用自托管的 JetBrains Mono（`theme/assets/fonts/`，400/700 woff2，许可文件 `OFL-JetBrainsMono.txt`）。
+- 检查明暗主题与响应式：执行 `YUNBOT_DIR=../yunbot .venv/bin/mkdocs serve -a 127.0.0.1:8000`，在浏览器分别查看 1440px（三栏）、900px（隐藏右侧目录）、390px（抽屉单列）以及浅色/暗色切换；首页、`deploy-nas/`、`operations/` 与 `memory-and-persona/`（Mermaid）应无横向滚动、无控制台报错；点阵背景、居中标题、直角代码块与表格、移动抽屉层级应正常。
 - 自动测试会扫描生成 HTML/CSS/搜索索引，确保资源保持在 `/yunbot/docs/` 子路径内且不存在外部依赖。
 
 ## 首次上线
